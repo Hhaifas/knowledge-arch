@@ -7,10 +7,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 
 const DEV_AUTH_SECRET = 'dev-only-secret-ganti-di-produksi-0000000000';
 
-const booleanFlag = z
-  .enum(['true', 'false', '1', '0'])
-  .default('false')
-  .transform((v) => v === 'true' || v === '1');
+const booleanFlag = (fallback: 'true' | 'false') =>
+  z
+    .enum(['true', 'false', '1', '0'])
+    .default(fallback)
+    .transform((v) => v === 'true' || v === '1');
 
 const envSchema = z
   .object({
@@ -25,9 +26,23 @@ const envSchema = z
     /** URL publik API sebagaimana dilihat Better Auth. */
     BETTER_AUTH_URL: z.url().default('http://localhost:4000'),
     /** Percayai X-Forwarded-For (aktifkan hanya di belakang proxy tepercaya). */
-    TRUST_PROXY: booleanFlag,
+    TRUST_PROXY: booleanFlag('false'),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
     AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(30),
+    /** Folder apps/reader yang dipakai antrean build (D-006). */
+    READER_DIR: z
+      .string()
+      .min(1)
+      .default(path.join(repoRoot, 'apps', 'reader')),
+    BUILD_DEBOUNCE_MS: z.coerce.number().int().min(0).default(3000),
+    BUILD_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10 * 60_000),
+    BUILD_MAX_MEMORY_MB: z.coerce.number().int().min(256).default(1536),
+    /** Docusaurus Faster (rspack + swc) untuk build antrean (D-025). */
+    DOCUSAURUS_FASTER: booleanFlag('true'),
   })
   .transform((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.BETTER_AUTH_SECRET) {
@@ -42,6 +57,7 @@ const envSchema = z
     return {
       ...env,
       DATA_DIR: dataDir,
+      READER_DIR: path.resolve(env.READER_DIR),
       DATABASE_URL: env.DATABASE_URL || `pglite://${path.join(dataDir, 'db')}`,
       BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
     };

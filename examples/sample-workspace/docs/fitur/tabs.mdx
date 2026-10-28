@@ -1,0 +1,35 @@
+---
+title: Tab
+sidebar_position: 3
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Tab
+
+Komponen `Tabs` dan `TabItem` dari tema Docusaurus (diimpor eksplisit, sesuai allowlist).
+
+<Tabs groupId="os">
+  <TabItem value="windows" label="Windows" default>
+
+```powershell
+pnpm dev:reader
+```
+
+  </TabItem>
+  <TabItem value="macos" label="macOS / Linux">
+
+```bash
+pnpm dev:reader
+```
+
+  </TabItem>
+</Tabs>
+
+Tab dengan `groupId` yang sama tersinkron:
+
+<Tabs groupId="os">
+  <TabItem value="windows" label="Windows">Path memakai `C:\Users\...`</TabItem>
+  <TabItem value="macos" label="macOS / Linux">Path memakai `/home/...`</TabItem>
+</Tabs>

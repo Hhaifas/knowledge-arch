@@ -54,7 +54,7 @@ export class WorkspaceStorage {
   /** Buat repo bare dengan commit awal, lalu worktree main. */
   async create(
     workspaceId: string,
-    options: { author: Author; files: Record<string, string>; message?: string },
+    options: { author: Author; files: Record<string, string | Buffer>; message?: string },
   ): Promise<CommitResult> {
     const { root, gitDir, worktree } = this.paths(workspaceId);
     return this.#locks.runExclusive(workspaceId, async () => {
@@ -110,6 +110,10 @@ export class WorkspaceStorage {
     if (!entry) throw new StorageError('file_not_found', `File tidak ditemukan: ${safePath}`);
     if (entry.type !== 'blob') throw new StorageError('not_a_file', `Bukan file: ${safePath}`);
     return { commit, path: safePath, sha: entry.sha, content: await repo.readBlob(entry.sha) };
+  }
+
+  async headCommit(workspaceId: string, branch: string): Promise<string> {
+    return this.#repo(workspaceId).resolveRef(assertBranchName(branch));
   }
 
   async listBranches(workspaceId: string) {

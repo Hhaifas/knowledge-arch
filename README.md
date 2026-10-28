@@ -8,7 +8,7 @@ Platform dokumentasi Markdown/MDX berbasis Git.
 
 Spesifikasi: [`documents/SPEC.md`](documents/SPEC.md) · Rencana: [`documents/PLAN.md`](documents/PLAN.md) · Keputusan: [`documents/DECISIONS.md`](documents/DECISIONS.md)
 
-> Status: **Fase 1 (API + Git storage + auth)**. Reader lengkap dan editor studio menyusul di fase berikutnya.
+> Status: **Fase 2 (reader)**. Editor studio menyusul di Fase 3.
 
 ## Prasyarat
 
@@ -92,8 +92,18 @@ Skema DB diubah lewat `apps/api/src/db/schema.ts`, lalu `pnpm --filter @knowledg
 
 ## Reader dan workspace
 
-Reader membaca `<WORKSPACE_PATH>/docs`. Bila `WORKSPACE_PATH` kosong, reader memakai `examples/sample-workspace`.
+Reader membaca `<WORKSPACE_PATH>/docs` (dan `<WORKSPACE_PATH>/static` untuk aset). Bila `WORKSPACE_PATH` kosong, reader memakai `examples/sample-workspace`.
+
+Fitur: sidebar otomatis, TOC, pencarian lokal, admonition, tab, Mermaid, matematika (KaTeX), komponen `Cards`/`Card`/`Steps` dari `packages/mdx-kit`, dark/light mengikuti sistem. File `.md` diparse sebagai Markdown biasa, `.mdx` sebagai MDX. `import` di MDX hanya dari allowlist (`@theme/Tabs`, `@theme/TabItem`, `@theme/Admonition`, `@knowledge-arch/mdx-kit`, atau gambar/partial relatif di dalam workspace).
+
+Mencoba reader dengan workspace yang dikelola API (edit via API langsung terlihat lewat HMR):
 
 ```powershell
-$env:WORKSPACE_PATH = 'C:\path\ke\workspace'; pnpm dev:reader
+pnpm seed                                   # buat user demo + workspace "contoh" dari examples/
+pnpm dev:api
+$env:WORKSPACE_PATH = '<path dari output seed>'; pnpm dev:reader
 ```
+
+Build produksi per workspace lewat antrean API: `POST /workspaces/:id/build` (concurrency 1, debounce 3 detik, proses terpisah dengan batas waktu dan memori). Status di `GET /workspaces/:id/build/status`, hasil di `data/sites/<id>/`.
+
+Build manual: `pnpm --filter @knowledge-arch/reader build` (memakai Docusaurus Faster bila `DOCUSAURUS_FASTER=true`).

@@ -1,0 +1,133 @@
+/* Komponen MDX bersama. Warna dari design tokens (--ka-*) di packages/ui. */
+
+.cards {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .cards[data-cols='2'],
+  .cards[data-cols='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .cards[data-cols='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: block;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-lg);
+  background: var(--ka-surface);
+  color: var(--ka-surface-foreground);
+  box-shadow: var(--ka-shadow-sm);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.cardLink,
+.cardLink:hover {
+  text-decoration: none;
+  color: var(--ka-surface-foreground);
+}
+
+.cardLink:hover {
+  border-color: var(--ka-accent);
+  box-shadow: var(--ka-shadow-md);
+  transform: translateY(-1px);
+}
+
+.cardLink:focus-visible {
+  outline: 2px solid var(--ka-ring);
+  outline-offset: 2px;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.cardIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--ka-radius-sm);
+  background: var(--ka-accent-subtle);
+  font-size: 0.95rem;
+}
+
+.cardArrow {
+  margin-left: auto;
+  color: var(--ka-muted-foreground);
+  transition: transform 150ms ease;
+}
+
+.cardLink:hover .cardArrow {
+  transform: translateX(2px);
+  color: var(--ka-accent);
+}
+
+.cardBody {
+  margin-top: 0.375rem;
+  color: var(--ka-muted-foreground);
+  font-size: 0.925rem;
+}
+
+.cardBody > :last-child {
+  margin-bottom: 0;
+}
+
+.steps {
+  counter-reset: ka-step;
+  margin: 1.5rem 0;
+  padding-left: 2.75rem;
+  border-left: 1px solid var(--ka-border);
+  margin-left: 0.875rem;
+}
+
+.steps > h3 {
+  counter-increment: ka-step;
+  position: relative;
+  margin-top: 1.75rem;
+}
+
+.steps > h3:first-child {
+  margin-top: 0;
+}
+
+.steps > h3::before {
+  content: counter(ka-step);
+  position: absolute;
+  /* Pusatkan lingkaran di atas garis kiri: padding (2.75rem) + setengah lebar (0.875rem). */
+  left: calc(-2.75rem - 0.875rem - 0.5px);
+  top: -0.1rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--ka-border);
+  background: var(--ka-background);
+  color: var(--ka-accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .cardArrow {
+    transition: none;
+  }
+}

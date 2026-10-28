@@ -1,0 +1,12 @@
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+export const meta = { penulis: 'Tim', versi: 2 };
+
+export function Sapa({ nama }) {
+  return <strong>Halo {nama}</strong>;
+}
+
+# Judul
+
+Versi {meta.versi} oleh {meta.penulis}. <Sapa nama="Dewi" />

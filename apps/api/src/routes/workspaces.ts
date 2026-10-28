@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import { audit } from '../audit.ts';
@@ -6,6 +5,7 @@ import type { AppEnv, Services } from '../context.ts';
 import { workspace, workspaceMember } from '../db/schema.ts';
 import { httpError } from '../http/errors.ts';
 import { authorOf, clientIp, requireUser, requireWorkspace } from '../http/middleware.ts';
+import { createWorkspace } from '../workspaces/service.ts';
 import { validationHook } from './validation.ts';
 import {
   CreateWorkspaceBody,
@@ -19,23 +19,6 @@ import {
 } from './schemas.ts';
 
 const tags = ['Workspaces'];
-
-function initialFiles(name: string): Record<string, string> {
-  return {
-    'docs/intro.md': `---\ntitle: ${JSON.stringify(name)}\nslug: /\nsidebar_position: 1\n---\n\n# ${name}\n\nMulai menulis dokumentasi di sini.\n`,
-  };
-}
-
-function slugify(name: string): string {
-  const base = name
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
-  return base || 'workspace';
-}
 
 function serialize(
   row: typeof workspace.$inferSelect,
@@ -103,29 +86,12 @@ export function workspaceRoutes(services: Services) {
     async (c) => {
       const user = requireUser(c);
       const body = c.req.valid('json');
-      const id = randomUUID();
-      const slug = body.slug ?? `${slugify(body.name)}-${id.slice(0, 6)}`;
-
-      const [existing] = await db
-        .select({ id: workspace.id })
-        .from(workspace)
-        .where(eq(workspace.slug, slug))
-        .limit(1);
-      if (existing) throw httpError(409, 'slug_taken', { slug });
-
-      // Repo dibuat di dalam transaksi: bila gagal, baris DB ikut dibatalkan.
-      const row = await db.transaction(async (tx) => {
-        const [created] = await tx
-          .insert(workspace)
-          .values({ id, name: body.name, slug, createdBy: user.id })
-          .returning();
-        await tx
-          .insert(workspaceMember)
-          .values({ workspaceId: id, userId: user.id, role: 'owner' });
-        await storage.create(id, { author: authorOf(user), files: initialFiles(body.name) });
-        return created;
+      const row = await createWorkspace(services, {
+        name: body.name,
+        ...(body.slug && { slug: body.slug }),
+        owner: { id: user.id, author: authorOf(user) },
       });
-      if (!row) throw new Error('Insert workspace tidak mengembalikan baris');
+      const { id, slug } = row;
 
       await audit(db, {
         action: 'workspace.create',

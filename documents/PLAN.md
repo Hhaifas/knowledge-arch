@@ -37,16 +37,16 @@ Jika breakdown di bawah perlu diubah, perbarui file ini dan catat alasannya di D
 
 ## Fase 2: Reader (Docusaurus)
 
-- [ ] Docusaurus 3.10.x membaca konten dari `WORKSPACE_PATH` (`docs.path`, menunjuk ke worktree)
-- [ ] Aktifkan Mermaid (`@docusaurus/theme-mermaid`), math (`remark-math` + `rehype-katex`), pencarian lokal (pilih plugin, catat di DECISIONS)
-- [ ] Tema custom modern (navbar blur-glass, sidebar, TOC scroll-spy, Next/Previous, copy code, callout)
-- [ ] `packages/mdx-kit`: komponen MDX bersama (Cards, Steps, dsb.) dan konfigurasi remark/rehype yang sama
-- [ ] Workspace contoh lengkap di `examples/sample-workspace/` (10+ dokumen MDX, semua fitur SPEC 5.2) + perintah seed ke `data/workspaces/`
-- [ ] Deskripsi otomatis (`<meta description>`) tidak boleh memuat komentar MDX `{/* */}` (ditemukan di Fase 0)
-- [ ] Mulai mengumpulkan fixture round-trip (kasus dari workspace contoh dan dokumentasi Docusaurus)
-- [ ] Dark/light tanpa flash, responsif mobile
-- [ ] Build queue (concurrency 1, debounce) + output ke `data/sites/<id>/`; endpoint `POST /build` dan status
-- [ ] Uji mode Docusaurus Faster; catat hasil di DECISIONS
+- [x] Docusaurus 3.10.x membaca konten dari `WORKSPACE_PATH` (`docs.path`, menunjuk ke worktree)
+- [x] Aktifkan Mermaid (`@docusaurus/theme-mermaid`), math (`remark-math` + `rehype-katex`), pencarian lokal (pilih plugin, catat di DECISIONS)
+- [x] Tema custom modern (navbar blur-glass, sidebar, TOC scroll-spy, Next/Previous, copy code, callout)
+- [x] `packages/mdx-kit`: komponen MDX bersama (Cards, Steps, dsb.) dan konfigurasi remark/rehype yang sama
+- [x] Workspace contoh lengkap di `examples/sample-workspace/` (10+ dokumen MDX, semua fitur SPEC 5.2) + perintah seed ke `data/workspaces/`
+- [x] Deskripsi otomatis (`<meta description>`) tidak boleh memuat komentar MDX `{/* */}` (ditemukan di Fase 0)
+- [x] Mulai mengumpulkan fixture round-trip (kasus dari workspace contoh dan dokumentasi Docusaurus)
+- [x] Dark/light tanpa flash, responsif mobile
+- [x] Build queue (concurrency 1, debounce) + output ke `data/sites/<id>/`; endpoint `POST /build` dan status
+- [x] Uji mode Docusaurus Faster; catat hasil di DECISIONS
 
 **Selesai bila:** edit file via API muncul di reader dan semua sintaks di workspace contoh tampil benar.
 

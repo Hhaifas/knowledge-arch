@@ -17,3 +17,5 @@ documents
 CLAUDE.md
 # Migrasi hasil drizzle-kit (jangan diformat ulang)
 apps/api/drizzle
+# Fixture round-trip dijaga byte demi byte
+packages/mdx-kit/fixtures

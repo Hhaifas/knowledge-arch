@@ -1,0 +1,4 @@
+- [ ] belum
+- [x] selesai
+- [X] selesai kapital
+  - [ ] bersarang

@@ -6,6 +6,7 @@ import type { AppEnv, Services } from './context.ts';
 import { handleError, httpError } from './http/errors.ts';
 import { clientIp, sessionMiddleware } from './http/middleware.ts';
 import { rateLimit } from './lib/rate-limit.ts';
+import { buildRoutes } from './routes/builds.ts';
 import { fileRoutes } from './routes/files.ts';
 import { validationHook } from './routes/validation.ts';
 import { workspaceRoutes } from './routes/workspaces.ts';
@@ -58,6 +59,7 @@ export function createApp(services: Services) {
 
   app.route('/', workspaceRoutes(services));
   app.route('/', fileRoutes(services));
+  app.route('/', buildRoutes(services));
 
   app.get('/openapi.json', (c) => {
     const doc = app.getOpenAPI31Document({

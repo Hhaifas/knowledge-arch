@@ -1,6 +1,12 @@
+/*
+ * Tema reader knowledge-arch. Warna, radius, dan font dari design tokens bersama
+ * (packages/ui). Swizzle minimal: hanya CSS + wrapper MDXComponents/Root.
+ */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@knowledge-arch/mdx-kit/styles.css';
 @import '@knowledge-arch/ui/tokens.css';
 
-/* Petakan design tokens bersama ke variabel Infima. Tema custom lengkap di Fase 2. */
 :root {
   --ifm-color-primary: var(--ka-accent);
   --ifm-color-primary-dark: #4338ca;
@@ -10,23 +16,289 @@
   --ifm-color-primary-lighter: #818cf8;
   --ifm-color-primary-lightest: #a5b4fc;
   --ifm-background-color: var(--ka-background);
+  --ifm-background-surface-color: var(--ka-background);
   --ifm-font-color-base: var(--ka-foreground);
+  --ifm-color-content-secondary: var(--ka-muted-foreground);
   --ifm-font-family-base: var(--ka-font-sans);
   --ifm-font-family-monospace: var(--ka-font-mono);
+  --ifm-heading-font-weight: 650;
+  --ifm-line-height-base: 1.7;
   --ifm-global-radius: var(--ka-radius-md);
-  --ifm-code-font-size: 95%;
+  --ifm-code-font-size: 90%;
+  --ifm-code-border-radius: var(--ka-radius-sm);
+  --ifm-code-background: var(--ka-muted);
   --ifm-toc-border-color: var(--ka-border);
   --ifm-hr-border-color: var(--ka-border);
+  --ifm-table-border-color: var(--ka-border);
+  --ifm-table-stripe-background: transparent;
+  --ifm-navbar-height: 3.5rem;
+  --ifm-navbar-shadow: none;
+  --ifm-navbar-background-color: color-mix(in srgb, var(--ka-background) 72%, transparent);
+  --ifm-menu-link-padding-vertical: 0.4rem;
+  --ifm-menu-color-background-active: var(--ka-accent-subtle);
+  --ifm-menu-color-background-hover: var(--ka-muted);
+  --ifm-footer-background-color: var(--ka-surface);
+  --ifm-link-hover-decoration: none;
+  --docusaurus-highlighted-code-line-bg: color-mix(in srgb, var(--ka-accent) 14%, transparent);
 }
 
-[data-theme='dark'] {
-  --ifm-color-primary: var(--ka-accent);
+/* Infima mendefinisikan warna dark di [data-theme='dark']:root (lebih spesifik dari :root),
+   jadi variabel latar harus ditimpa ulang di sini. */
+[data-theme='dark']:root {
+  --ifm-background-color: var(--ka-background);
+  --ifm-background-surface-color: var(--ka-background);
   --ifm-color-primary-dark: #6366f1;
   --ifm-color-primary-darker: #4f46e5;
   --ifm-color-primary-darkest: #4338ca;
   --ifm-color-primary-light: #a5b4fc;
   --ifm-color-primary-lighter: #c7d2fe;
   --ifm-color-primary-lightest: #e0e7ff;
-  --ifm-background-color: var(--ka-background);
-  --ifm-background-surface-color: var(--ka-surface);
+  --ifm-footer-background-color: var(--ka-surface);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ka-ring);
+  outline-offset: 2px;
+}
+
+/* ---- Navbar: blur glass ---- */
+.navbar {
+  border-bottom: 1px solid var(--ka-border);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+}
+
+.navbar__title {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.navbar-sidebar {
+  background: var(--ka-background);
+}
+
+/* ---- Sidebar ---- */
+.theme-doc-sidebar-container {
+  border-right: 1px solid var(--ka-border) !important;
+}
+
+.menu {
+  padding: 0.75rem 0.5rem !important;
+  font-size: 0.925rem;
+}
+
+.menu__link {
+  border-radius: var(--ka-radius-sm);
+  color: var(--ka-muted-foreground);
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.menu__link:hover {
+  color: var(--ka-foreground);
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+  font-weight: 600;
+  color: var(--ka-accent);
+}
+
+.menu__list-item-collapsible:hover {
+  background: var(--ka-muted);
+}
+
+/* ---- Konten ---- */
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  letter-spacing: -0.015em;
+}
+
+.markdown h2 {
+  margin-top: 2.5rem;
+  padding-top: 0.25rem;
+}
+
+.markdown a:not(.card):not([class*='card']) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ka-accent) 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.markdown a:hover {
+  text-decoration-color: var(--ka-accent);
+}
+
+.markdown img {
+  border-radius: var(--ka-radius-md);
+}
+
+.markdown table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-md);
+  overflow: hidden;
+}
+
+.markdown table th {
+  background: var(--ka-surface);
+  font-weight: 600;
+}
+
+.markdown table th,
+.markdown table td {
+  border: 0;
+  border-bottom: 1px solid var(--ka-border);
+}
+
+.markdown table tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .markdown table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.markdown kbd {
+  border: 1px solid var(--ka-border);
+  border-bottom-width: 2px;
+  border-radius: var(--ka-radius-sm);
+  background: var(--ka-surface);
+  box-shadow: none;
+  font-family: var(--ka-font-mono);
+  font-size: 0.8em;
+}
+
+/* ---- Code block ---- */
+.theme-code-block {
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-lg) !important;
+  box-shadow: var(--ka-shadow-sm);
+}
+
+[class*='codeBlockTitle'] {
+  border-bottom: 1px solid var(--ka-border) !important;
+  font-family: var(--ka-font-mono);
+  font-size: 0.8rem !important;
+  color: var(--ka-muted-foreground);
+}
+
+.markdown :not(pre) > code {
+  border: 1px solid var(--ka-border);
+  padding: 0.1em 0.35em;
+}
+
+/* ---- Callout (admonition) modern ---- */
+.theme-admonition {
+  border: 1px solid var(--ka-border);
+  border-left-width: 4px;
+  border-radius: var(--ka-radius-md);
+  box-shadow: none;
+  background: var(--ka-surface);
+  color: var(--ka-foreground);
+}
+
+.theme-admonition [class*='admonitionHeading'] {
+  text-transform: none;
+  font-size: 0.925rem;
+  letter-spacing: 0;
+}
+
+.theme-admonition.alert--secondary {
+  border-left-color: var(--ka-muted-foreground);
+}
+
+.theme-admonition.alert--success {
+  border-left-color: var(--ka-success);
+}
+
+.theme-admonition.alert--info {
+  border-left-color: var(--ka-accent);
+}
+
+.theme-admonition.alert--warning {
+  border-left-color: var(--ka-warning);
+}
+
+.theme-admonition.alert--danger {
+  border-left-color: var(--ka-danger);
+}
+
+/* ---- TOC (scroll-spy bawaan Docusaurus) ---- */
+.table-of-contents {
+  font-size: 0.85rem;
+}
+
+.table-of-contents__link {
+  color: var(--ka-muted-foreground);
+}
+
+.table-of-contents__link--active {
+  color: var(--ka-accent);
+  font-weight: 600;
+}
+
+/* ---- Kartu Next/Previous ---- */
+.pagination-nav {
+  gap: 1rem;
+}
+
+.pagination-nav__link {
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-lg);
+  padding: 1rem 1.25rem;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.pagination-nav__link:hover {
+  border-color: var(--ka-accent);
+  box-shadow: var(--ka-shadow-md);
+}
+
+.pagination-nav__sublabel {
+  color: var(--ka-muted-foreground);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* ---- Mermaid & KaTeX ---- */
+.docusaurus-mermaid-container {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-lg);
+  background: var(--ka-surface);
+  overflow-x: auto;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+/* ---- Footer ---- */
+.footer {
+  border-top: 1px solid var(--ka-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu__link,
+  .pagination-nav__link {
+    transition: none;
+  }
 }

@@ -253,3 +253,61 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
 - Keputusan: `turbo.json` mendaftarkan env aplikasi di `passThroughEnv` untuk task `dev`, dan env yang memengaruhi hasil build (`API_ORIGIN`, `READER_URL`, `WORKSPACE_PATH`) di `env` task `build`.
 - Alasan: Override env lewat shell harus bekerja seperti yang diharapkan; build tetap ter-cache dengan benar.
 - Konsekuensi: Variabel env baru untuk app perlu ditambahkan ke `turbo.json`.
+
+## D-025: Docusaurus Faster aktif secara default
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: PLAN Fase 2 meminta uji Docusaurus Faster (rspack + swc + lightningcss). Mesin dev bermemori terbatas.
+- Keputusan: `future.faster` aktif kecuali `DOCUSAURUS_FASTER=false`, untuk dev, build manual, dan antrean build API. `future.v4.removeLegacyPostBuildHeadAttribute` diaktifkan (syarat worker SSG); flag v4 lain tidak.
+- Alasan: Hasil uji build produksi workspace contoh (17 halaman) di mesin dev Windows:
+
+  | Mode          | Waktu   | Memori puncak (pohon proses node) |
+  | ------------- | ------- | --------------------------------- |
+  | webpack       | 419 dtk | sekitar 1,8 GB                    |
+  | Faster        | 162 dtk | sekitar 475 MB                    |
+
+  Kedua hasil lolos pemeriksaan render yang sama (Mermaid, KaTeX, tab, komponen, gambar, dark mode, mobile). Lewat antrean API, build Faster selesai dalam 95 detik.
+- Konsekuensi: Butuh `@docusaurus/faster` (binary native swc/rspack; postinstall `@swc/core` ditolak di `allowBuilds` karena binary datang dari paket per platform). Bila ada masalah kompatibilitas plugin, matikan dengan `DOCUSAURUS_FASTER=false`.
+
+## D-026: Konfigurasi reader untuk konten pengguna
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Reader membangun dokumen dari workspace pengguna, bukan dokumen yang dikurasi developer.
+- Keputusan:
+  - `markdown.format: 'detect'`: `.md` = Markdown (CommonMark + GFM, komentar HTML dan `{` aman), `.mdx` = MDX. Dokumen Markdown biasa dari GitHub tidak rusak karena aturan MDX.
+  - `onBrokenLinks`/`onBrokenAnchors`/`onBrokenMarkdownLinks` = `warn`: tautan rusak tidak menggagalkan build. Pemeriksaan tautan menyeluruh ada di panel Problems (Fase 5).
+  - `staticDirectories` mencakup `<workspace>/static`; tags inline diizinkan (`onInlineTags: 'ignore'`).
+  - Deskripsi halaman dibuat lewat hook `parseFrontMatter` dari teks yang sudah dibersihkan dari komentar MDX (`stripMdxComments`), kecuali frontmatter sudah punya `description`. Partial `_*.mdx` dilewati.
+  - Pencarian lokal: `@easyops-cn/docusaurus-search-local` (indeks dibuat saat build, hashed, tanpa layanan eksternal; pencarian hanya tersedia di hasil build, tidak di dev server).
+  - Tema: CSS saja di atas design tokens, ditambah swizzle *wrap* `MDXComponents` (komponen allowlist global) dan `Root` (provider tautan mdx-kit). Variabel latar dark harus ditimpa di `[data-theme='dark']:root`, karena selektor Infima lebih spesifik dari `:root`.
+  - `@mermaid-js/layout-elk` dipasang langsung di reader karena pnpm tidak meng-hoist dependency opsional theme-mermaid.
+- Alasan: Konten pengguna harus bisa dibangun tanpa kejutan; upgrade Docusaurus tetap mudah karena swizzle minimal.
+- Konsekuensi: Dokumen `.md` tidak bisa memakai JSX/komponen; harus `.mdx`.
+
+## D-027: mdx-kit sebagai sumber komponen, plugin, dan fixture bersama
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Reader dan preview studio (Fase 3) harus merender MDX dengan cara yang sama (D-007).
+- Keputusan:
+  - Entry point terpisah: `.` (komponen React `Cards`, `Card`, `Steps`, `MdxKitProvider`; CSS modules di atas tokens), `./plugins` (`remarkPlugins` = remark-math, `rehypePlugins` = rehype-katex, `remarkImportAllowlist`), `./text` (`stripMdxComments`), `./styles.css` (CSS KaTeX).
+  - Komponen tidak bergantung router: tautan lewat `MdxKitProvider` (reader memasang `@docusaurus/Link`). `Steps` memakai heading `###` biasa di dalamnya, agar isinya tetap markdown (ramah round-trip).
+  - `remarkImportAllowlist` menggagalkan build bila `import`/`export from` bukan dari allowlist (`@theme/Tabs`, `@theme/TabItem`, `@theme/Admonition`, `@knowledge-arch/mdx-kit`, atau gambar/partial `.md(x)` relatif yang tetap di dalam root workspace), serta menolak `import()` dinamis dan `require()`. Ini higiene, bukan sandbox: ekspresi JavaScript di `export` tetap tereksekusi saat build, jadi isolasi build (D-008, Fase 5) tetap diperlukan.
+  - Fixture round-trip disimpan di `packages/mdx-kit/fixtures/round-trip/` (25 file awal; target ≥ 30 di Fase 3b), dikecualikan dari Prettier, dan fixture `*-crlf.md` dikecualikan dari normalisasi line ending. Test mengompilasi semua fixture dan seluruh workspace contoh dengan konfigurasi bersama, dan memeriksa bahwa workspace contoh mencakup semua fitur matriks SPEC 5.2.
+- Alasan: Satu sumber untuk reader dan studio; masalah sintaks tertangkap di test, bukan saat build produksi.
+- Konsekuensi: Preview studio perlu menambahkan GFM dan directive/admonition sendiri (Docusaurus sudah menyertakannya untuk reader).
+
+## D-028: Antrean build reader dan perintah seed
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Implementasi D-006 dan D-008 tahap awal.
+- Keputusan:
+  - `BuildQueue` in-memory: concurrency 1 untuk seluruh API, debounce per workspace (`BUILD_DEBOUNCE_MS`, default 3000), permintaan selama build berjalan digabung menjadi satu build ulang. Status (`idle/queued/building/success/failed`, durasi, commit, pesan error) disimpan di memori.
+  - Build berjalan di proses Node terpisah: env minimal, `--max-old-space-size` (`BUILD_MAX_MEMORY_MB`, default 1536), batas waktu (`BUILD_TIMEOUT_MS`, default 10 menit), `WORKSPACE_PATH` = worktree `main`, dan folder generated sendiri (`DOCUSAURUS_GENERATED_FILES_DIR_NAME`) agar tidak bentrok dengan dev server. Hasil ditukar ke `data/sites/<id>` hanya bila build sukses.
+  - Build dipicu manual lewat `POST /workspaces/:id/build` (Editor ke atas). Pemicu otomatis saat publish dikerjakan di Fase 4.
+  - `pnpm seed`: user demo + workspace `contoh` dari `examples/sample-workspace` (idempoten). Logika pembuatan workspace dipakai bersama dengan `POST /workspaces` (`workspaces/service.ts`).
+- Alasan: Penggunaan memori dan CPU dapat diprediksi di mesin dev, dan dev server tetap bisa berjalan bersamaan.
+- Konsekuensi: Status build hilang saat API restart; proses terpisah belum sama dengan container (isolasi penuh di Fase 5). Latensi edit → reader dev terukur 8,7 detik (target SPEC < 10 detik): tipis, perlu dipantau.

@@ -17,7 +17,8 @@
     "typecheck": "turbo run typecheck && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "prepare": "husky"
+    "prepare": "husky",
+    "seed": "pnpm --filter @knowledge-arch/api seed"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

@@ -8,3 +8,6 @@ allowBuilds:
   esbuild: true
   # postinstall core-js hanya menampilkan pesan donasi.
   core-js: false
+  # Binary native datang dari paket opsional per platform (@swc/core-<os>-<arch>);
+  # postinstall hanya pemeriksaan/fallback.
+  '@swc/core': false

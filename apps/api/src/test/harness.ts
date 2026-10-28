@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../app.ts';
 import { createAuth } from '../auth/auth.ts';
+import { BuildQueue, type BuildRunner } from '../build/queue.ts';
 import type { Services } from '../context.ts';
 import { openDatabase } from '../db/client.ts';
 import { loadEnv } from '../env.ts';
@@ -15,7 +16,10 @@ export interface TestUser {
 }
 
 /** API lengkap untuk test: PGlite in-memory + folder data sementara. */
-export async function createHarness(envOverrides: Record<string, string> = {}) {
+export async function createHarness(
+  envOverrides: Record<string, string> = {},
+  buildRunner: BuildRunner = () => Promise.resolve({ commit: 'test' }),
+) {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'ka-api-'));
   const env = loadEnv({
     NODE_ENV: 'test',
@@ -30,6 +34,7 @@ export async function createHarness(envOverrides: Record<string, string> = {}) {
     db,
     auth: createAuth(db, env),
     storage: new WorkspaceStorage(env.DATA_DIR),
+    builds: new BuildQueue({ runner: buildRunner, debounceMs: 10 }),
   };
   const app = createApp(services);
   let counter = 0;
@@ -76,6 +81,7 @@ export async function createHarness(envOverrides: Record<string, string> = {}) {
   }
 
   async function cleanup() {
+    services.builds.dispose();
     await close();
     await rm(dataDir, { recursive: true, force: true });
   }

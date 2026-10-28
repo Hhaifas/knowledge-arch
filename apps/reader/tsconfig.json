@@ -6,7 +6,7 @@
     "paths": {
       "@site/*": ["./*"]
     },
-    "types": ["node", "@docusaurus/module-type-aliases"]
+    "types": ["node", "@docusaurus/module-type-aliases", "@docusaurus/theme-classic"]
   },
   "include": ["docusaurus.config.ts", "sidebars.ts", "workspace.ts", "src", "test"],
   "exclude": [".docusaurus", "build", "node_modules"]

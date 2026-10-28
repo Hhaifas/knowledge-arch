@@ -7,3 +7,6 @@
 *.webp binary
 *.woff binary
 *.woff2 binary
+
+# Fixture round-trip CRLF harus disimpan apa adanya
+packages/mdx-kit/fixtures/round-trip/*-crlf.md -text

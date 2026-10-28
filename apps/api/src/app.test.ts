@@ -70,6 +70,8 @@ describe('dasar', () => {
         '/workspaces/{id}/files/{path}',
         '/workspaces/{id}/files:move',
         '/workspaces/{id}/files:copy',
+        '/workspaces/{id}/build',
+        '/workspaces/{id}/build/status',
       ]),
     );
   });
@@ -364,5 +366,26 @@ describe('hapus workspace', () => {
     const { existsSync } = await import('node:fs');
     expect(existsSync(root)).toBe(false);
     expect(existsSync(path.join(h.env.DATA_DIR, 'trash'))).toBe(true);
+  });
+});
+
+describe('build reader', () => {
+  it('editor meminta build (202), status berakhir success; viewer hanya boleh melihat status', async () => {
+    const forbidden = await h.request('POST', `/workspaces/${wsId}/build`, { user: viewer });
+    expect(forbidden.status).toBe(403);
+
+    const requested = await h.request('POST', `/workspaces/${wsId}/build`, { user: editor });
+    expect(requested.status).toBe(202);
+    expect(requested.json.state).toBe('queued');
+
+    await h.services.builds.whenIdle();
+    const status = await h.request('GET', `/workspaces/${wsId}/build/status`, { user: viewer });
+    expect(status.status).toBe(200);
+    expect(status.json).toMatchObject({ state: 'success', lastSuccessCommit: 'test' });
+  });
+
+  it('bukan member tidak bisa melihat status build', async () => {
+    const res = await h.request('GET', `/workspaces/${wsId}/build/status`, { user: outsider });
+    expect(res.status).toBe(404);
   });
 });

@@ -1,0 +1,8 @@
+{
+  "label": "Fitur lanjutan",
+  "position": 4,
+  "link": {
+    "type": "generated-index",
+    "description": "Diagram, matematika, komponen MDX, dan sintaks yang hanya diedit di mode source."
+  }
+}

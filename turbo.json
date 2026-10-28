@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", "build/**"],
-      "env": ["API_ORIGIN", "READER_URL", "WORKSPACE_PATH"]
+      "env": ["API_ORIGIN", "READER_URL", "WORKSPACE_PATH", "DOCUSAURUS_FASTER"]
     },
     "dev": {
       "cache": false,
@@ -21,7 +21,10 @@
         "RATE_LIMIT_*",
         "AUTH_RATE_LIMIT_*",
         "WORKSPACE_PATH",
-        "READER_URL"
+        "READER_URL",
+        "READER_DIR",
+        "BUILD_*",
+        "DOCUSAURUS_FASTER"
       ]
     },
     "typecheck": {

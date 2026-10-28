@@ -1,0 +1,28 @@
+---
+title: Import dan export
+sidebar_position: 5
+---
+
+import CatatanPartial from './_partial-catatan.mdx';
+
+export const versi = '3.10';
+
+export const fitur = ['Mermaid', 'KaTeX', 'Tabs'];
+
+# Import dan export
+
+{/* Import/export hanya diedit di mode source dan hanya dari allowlist. */}
+
+Nilai yang di-export bisa dipakai di teks: reader ini memakai Docusaurus {versi}.
+
+Daftar dari ekspresi JavaScript:
+
+<ul>
+  {fitur.map((f) => (
+    <li key={f}>{f}</li>
+  ))}
+</ul>
+
+Isi partial yang diimpor:
+
+<CatatanPartial />

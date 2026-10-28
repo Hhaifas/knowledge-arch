@@ -1,0 +1,8 @@
+{
+  "label": "Menulis",
+  "position": 3,
+  "link": {
+    "type": "generated-index",
+    "description": "Sintaks Markdown dasar yang bisa diedit di mode visual maupun source."
+  }
+}

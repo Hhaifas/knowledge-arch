@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="140" viewBox="0 0 480 140" role="img" aria-label="Studio, API, Git, dan Reader">
+  <style>text{font:600 14px system-ui,sans-serif;fill:#18181b}</style>
+  <rect x="10" y="45" width="100" height="50" rx="10" fill="#eef2ff" stroke="#4f46e5"/>
+  <text x="60" y="75" text-anchor="middle">Studio</text>
+  <rect x="135" y="45" width="100" height="50" rx="10" fill="#eef2ff" stroke="#4f46e5"/>
+  <text x="185" y="75" text-anchor="middle">API</text>
+  <rect x="260" y="45" width="100" height="50" rx="10" fill="#fafafa" stroke="#71717a"/>
+  <text x="310" y="75" text-anchor="middle">Git</text>
+  <rect x="385" y="45" width="85" height="50" rx="10" fill="#eef2ff" stroke="#4f46e5"/>
+  <text x="427" y="75" text-anchor="middle">Reader</text>
+  <path d="M110 70h25M235 70h25M360 70h25" stroke="#71717a" stroke-width="2"/>
+</svg>

@@ -1,10 +1,22 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import type * as Preset from '@docusaurus/preset-classic';
 import type { Config } from '@docusaurus/types';
+import { createExcerpt } from '@docusaurus/utils';
+import {
+  rehypePlugins,
+  remarkImportAllowlist,
+  remarkPlugins,
+} from '@knowledge-arch/mdx-kit/plugins';
+import { stripMdxComments } from '@knowledge-arch/mdx-kit/text';
 import { themes as prismThemes } from 'prism-react-renderer';
 import { loadRootEnv, resolveWorkspace } from './workspace';
 
 loadRootEnv();
 const workspace = resolveWorkspace();
+const workspaceStatic = path.join(workspace.root, 'static');
+// Docusaurus Faster (rspack + swc) aktif kecuali DOCUSAURUS_FASTER=false (D-025).
+const faster = process.env.DOCUSAURUS_FASTER !== 'false';
 
 const config: Config = {
   title: 'knowledge-arch',
@@ -12,11 +24,57 @@ const config: Config = {
   url: process.env.READER_URL ?? 'http://localhost:3001',
   baseUrl: '/',
   favicon: 'img/favicon.svg',
-  onBrokenLinks: 'throw',
+  // Konten berasal dari pengguna: tautan rusak dilaporkan, tidak menggagalkan build.
+  // Pemeriksaan tautan menyeluruh ada di panel Problems studio (Fase 5).
+  onBrokenLinks: 'warn',
+  onBrokenAnchors: 'warn',
+  staticDirectories: ['static', ...(existsSync(workspaceStatic) ? [workspaceStatic] : [])],
   i18n: {
     defaultLocale: 'id',
     locales: ['id'],
   },
+  future: {
+    v4: { removeLegacyPostBuildHeadAttribute: true },
+    faster,
+  },
+  markdown: {
+    mermaid: true,
+    // .md = Markdown biasa (komentar HTML, `{` aman); .mdx = MDX (JSX, import/export).
+    format: 'detect',
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+      onBrokenMarkdownImages: 'warn',
+    },
+    // Deskripsi otomatis Docusaurus ikut memuat komentar MDX `{/* */}`; buat sendiri
+    // dari teks yang sudah dibersihkan bila frontmatter tidak menyediakan description.
+    parseFrontMatter: async (params) => {
+      const result = await params.defaultParseFrontMatter(params);
+      // Partial (`_nama.mdx`) bukan halaman dan tidak boleh punya frontmatter.
+      const isPartial = path.basename(params.filePath).startsWith('_');
+      if (!isPartial && result.frontMatter.description === undefined) {
+        const body = result.content.replace(/^\s*#\s.*$/m, '');
+        const excerpt = createExcerpt(stripMdxComments(body));
+        if (excerpt) result.frontMatter.description = excerpt;
+      }
+      return result;
+    },
+  },
+  themes: [
+    '@docusaurus/theme-mermaid',
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        hashed: true,
+        docsDir: workspace.docs,
+        indexBlog: false,
+        indexPages: false,
+        docsRouteBasePath: '/',
+        highlightSearchTermsOnTargetPage: true,
+        explicitSearchResultPath: true,
+        searchBarShortcutHint: true,
+      },
+    ],
+  ],
   presets: [
     [
       'classic',
@@ -26,6 +84,10 @@ const config: Config = {
           path: workspace.docs,
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
+          onInlineTags: 'ignore',
+          showLastUpdateTime: false,
+          remarkPlugins: [...remarkPlugins, [remarkImportAllowlist, { rootDir: workspace.root }]],
+          rehypePlugins,
         },
         blog: false,
         pages: false,
@@ -39,8 +101,14 @@ const config: Config = {
     colorMode: {
       respectPrefersColorScheme: true,
     },
+    docs: {
+      sidebar: { hideable: true, autoCollapseCategories: false },
+    },
+    tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 4 },
     navbar: {
       title: 'knowledge-arch',
+      logo: { alt: '', src: 'img/favicon.svg', width: 24, height: 24 },
+      hideOnScroll: false,
     },
     footer: {
       style: 'light',
@@ -48,7 +116,11 @@ const config: Config = {
     },
     prism: {
       theme: prismThemes.github,
-      darkTheme: prismThemes.dracula,
+      darkTheme: prismThemes.oneDark,
+      additionalLanguages: ['bash', 'powershell', 'json', 'yaml'],
+    },
+    mermaid: {
+      theme: { light: 'neutral', dark: 'dark' },
     },
   } satisfies Preset.ThemeConfig,
 };

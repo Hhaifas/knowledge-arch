@@ -8,7 +8,8 @@ export type AuditAction =
   | 'file.write'
   | 'file.delete'
   | 'file.move'
-  | 'file.copy';
+  | 'file.copy'
+  | 'build.request';
 
 export interface AuditEntry {
   action: AuditAction;
