@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+@import '@knowledge-arch/ui/tokens.css';
+
+@source '../../../../packages/ui/src';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Petakan design tokens bersama ke utilitas Tailwind (bg-background, text-accent, dst.). */
+@theme inline {
+  --color-background: var(--ka-background);
+  --color-foreground: var(--ka-foreground);
+  --color-muted: var(--ka-muted);
+  --color-muted-foreground: var(--ka-muted-foreground);
+  --color-surface: var(--ka-surface);
+  --color-surface-foreground: var(--ka-surface-foreground);
+  --color-border: var(--ka-border);
+  --color-ring: var(--ka-ring);
+  --color-accent: var(--ka-accent);
+  --color-accent-foreground: var(--ka-accent-foreground);
+  --color-accent-subtle: var(--ka-accent-subtle);
+  --color-success: var(--ka-success);
+  --color-warning: var(--ka-warning);
+  --color-danger: var(--ka-danger);
+
+  --radius-sm: var(--ka-radius-sm);
+  --radius-md: var(--ka-radius-md);
+  --radius-lg: var(--ka-radius-lg);
+
+  --font-sans: var(--ka-font-sans);
+  --font-mono: var(--ka-font-mono);
+
+  --shadow-sm: var(--ka-shadow-sm);
+  --shadow-md: var(--ka-shadow-md);
+}
+
+@layer base {
+  * {
+    border-color: var(--ka-border);
+  }
+
+  body {
+    background: var(--ka-background);
+    color: var(--ka-foreground);
+    font-family: var(--ka-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ka-ring);
+    outline-offset: 2px;
+  }
+}

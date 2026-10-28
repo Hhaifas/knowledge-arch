@@ -1,0 +1,72 @@
+/*
+ * Design tokens knowledge-arch (sinkron dengan src/tokens.ts).
+ * Light default; dark mengikuti sistem, dan bisa dipaksa lewat
+ * [data-theme='dark'] (Docusaurus) atau .dark (studio).
+ */
+:root {
+  --ka-background: #ffffff;
+  --ka-foreground: #18181b;
+  --ka-muted: #f4f4f5;
+  --ka-muted-foreground: #52525b;
+  --ka-surface: #fafafa;
+  --ka-surface-foreground: #18181b;
+  --ka-border: #e4e4e7;
+  --ka-ring: #6366f1;
+  --ka-accent: #4f46e5;
+  --ka-accent-foreground: #ffffff;
+  --ka-accent-subtle: #eef2ff;
+  --ka-success: #15803d;
+  --ka-warning: #b45309;
+  --ka-danger: #b91c1c;
+
+  --ka-radius-sm: 6px;
+  --ka-radius-md: 10px;
+  --ka-radius-lg: 12px;
+
+  --ka-font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ka-font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --ka-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --ka-shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not(.light) {
+    --ka-background: #09090b;
+    --ka-foreground: #fafafa;
+    --ka-muted: #18181b;
+    --ka-muted-foreground: #a1a1aa;
+    --ka-surface: #111113;
+    --ka-surface-foreground: #fafafa;
+    --ka-border: #27272a;
+    --ka-ring: #818cf8;
+    --ka-accent: #818cf8;
+    --ka-accent-foreground: #09090b;
+    --ka-accent-subtle: #1e1b4b;
+    --ka-success: #4ade80;
+    --ka-warning: #fbbf24;
+    --ka-danger: #f87171;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'],
+:root.dark {
+  --ka-background: #09090b;
+  --ka-foreground: #fafafa;
+  --ka-muted: #18181b;
+  --ka-muted-foreground: #a1a1aa;
+  --ka-surface: #111113;
+  --ka-surface-foreground: #fafafa;
+  --ka-border: #27272a;
+  --ka-ring: #818cf8;
+  --ka-accent: #818cf8;
+  --ka-accent-foreground: #09090b;
+  --ka-accent-subtle: #1e1b4b;
+  --ka-success: #4ade80;
+  --ka-warning: #fbbf24;
+  --ka-danger: #f87171;
+  color-scheme: dark;
+}

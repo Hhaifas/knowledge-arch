@@ -1,0 +1,13 @@
+{
+  // Tidak extend @docusaurus/tsconfig: base itu memakai `baseUrl` yang deprecated di TS 6.
+  "extends": "@knowledge-arch/config/tsconfig/react-library.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "paths": {
+      "@site/*": ["./*"]
+    },
+    "types": ["node", "@docusaurus/module-type-aliases"]
+  },
+  "include": ["docusaurus.config.ts", "sidebars.ts", "workspace.ts", "src", "test"],
+  "exclude": [".docusaurus", "build", "node_modules"]
+}

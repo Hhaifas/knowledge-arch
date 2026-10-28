@@ -1,0 +1,4 @@
+{
+  "extends": "@knowledge-arch/config/tsconfig/node.json",
+  "include": ["playwright.config.ts", "vitest.config.ts", "e2e"]
+}

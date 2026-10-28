@@ -1,0 +1,33 @@
+# deps
+node_modules/
+
+# data workspace & situs hasil build (D-002, D-006)
+data/
+
+# env
+.env
+.env.*
+!.env.example
+
+# build output
+dist/
+build/
+.next/
+.docusaurus/
+.cache-loader/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# test
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+
+documents/

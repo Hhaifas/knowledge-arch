@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 12 memblokir build script dependency secara default.
+# Izinkan hanya yang memang butuh (binary native); sisanya ditolak eksplisit.
+allowBuilds:
+  esbuild: true
+  # postinstall core-js hanya menampilkan pesan donasi.
+  core-js: false

@@ -1,0 +1,32 @@
+@import '@knowledge-arch/ui/tokens.css';
+
+/* Petakan design tokens bersama ke variabel Infima. Tema custom lengkap di Fase 2. */
+:root {
+  --ifm-color-primary: var(--ka-accent);
+  --ifm-color-primary-dark: #4338ca;
+  --ifm-color-primary-darker: #3730a3;
+  --ifm-color-primary-darkest: #312e81;
+  --ifm-color-primary-light: #6366f1;
+  --ifm-color-primary-lighter: #818cf8;
+  --ifm-color-primary-lightest: #a5b4fc;
+  --ifm-background-color: var(--ka-background);
+  --ifm-font-color-base: var(--ka-foreground);
+  --ifm-font-family-base: var(--ka-font-sans);
+  --ifm-font-family-monospace: var(--ka-font-mono);
+  --ifm-global-radius: var(--ka-radius-md);
+  --ifm-code-font-size: 95%;
+  --ifm-toc-border-color: var(--ka-border);
+  --ifm-hr-border-color: var(--ka-border);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: var(--ka-accent);
+  --ifm-color-primary-dark: #6366f1;
+  --ifm-color-primary-darker: #4f46e5;
+  --ifm-color-primary-darkest: #4338ca;
+  --ifm-color-primary-light: #a5b4fc;
+  --ifm-color-primary-lighter: #c7d2fe;
+  --ifm-color-primary-lightest: #e0e7ff;
+  --ifm-background-color: var(--ka-background);
+  --ifm-background-surface-color: var(--ka-surface);
+}

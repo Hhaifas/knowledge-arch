@@ -1,0 +1,4 @@
+{
+  "extends": "@knowledge-arch/config/tsconfig/react-library.json",
+  "include": ["src"]
+}

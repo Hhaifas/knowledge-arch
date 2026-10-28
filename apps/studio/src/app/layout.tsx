@@ -1,0 +1,19 @@
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import './globals.css';
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+
+export const metadata: Metadata = {
+  title: 'knowledge-arch Studio',
+  description: 'Tulis dan kelola dokumentasi Markdown/MDX berbasis Git.',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  // Tema mengikuti sistem lewat CSS (prefers-color-scheme), jadi tidak ada flash saat load.
+  return (
+    <html lang="id">
+      <body className="min-h-dvh">{children}</body>
+    </html>
+  );
+}

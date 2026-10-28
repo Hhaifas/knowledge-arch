@@ -1,0 +1,202 @@
+# DECISIONS
+
+Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagian bawah dengan nomor berikutnya. Jangan menghapus entri lama; jika keputusan berubah, tambahkan entri baru dan tandai yang lama `Digantikan oleh D-xxx`.
+
+## Format entri
+
+```
+## D-xxx: Judul singkat
+- Status: Diusulkan | Diterima | Digantikan oleh D-xxx
+- Tanggal: YYYY-MM-DD
+- Konteks: masalah atau pilihan yang dihadapi
+- Keputusan: apa yang dipilih
+- Alasan: kenapa
+- Konsekuensi: trade-off, risiko, hal yang perlu dipantau
+```
+
+---
+
+## D-001: Satu repo baru bernama knowledge-arch
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Proyek lama dibatalkan; dimulai dari folder baru tanpa kode warisan.
+- Keputusan: Repo `knowledge-arch` dari nol. Dokumen kerja di `documents/` (SPEC, PLAN, DECISIONS), aturan agent di `CLAUDE.md` pada root.
+- Alasan: Menghindari bentrok dengan struktur lama dan menyederhanakan fase kerja (tanpa fase audit/reset).
+- Konsekuensi: Tidak ada migrasi dari kode lama.
+
+## D-002: Git sebagai storage konten
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Perlu riwayat, diff, branch, dan import/export dari GitHub tanpa membangun dari nol.
+- Keputusan: Setiap workspace adalah Git repo di `data/workspaces/<id>/`. Database hanya untuk metadata.
+- Alasan: Riwayat, diff, branch, dan merge tersedia langsung; konten portabel.
+- Konsekuensi: Perlu penanganan konflik dan penguncian operasi tulis per workspace.
+
+## D-003: `simple-git` (git native) dipilih, bukan `isomorphic-git`
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Dibutuhkan blame, diff, merge, dan branch yang andal.
+- Keputusan: Pakai `simple-git` yang membungkus binary git. Git wajib terpasang di mesin dev dan image Docker.
+- Alasan: Fitur lengkap dan perilaku identik dengan git sungguhan; `isomorphic-git` lebih terbatas untuk merge dan blame.
+- Konsekuensi: Dependensi pada binary git. Jalankan perintah git dengan argumen terstruktur (tanpa string shell) untuk mencegah injeksi perintah.
+
+## D-004: Docusaurus 3.10.x untuk reader, dipin
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Docusaurus v3.10 adalah rilis stabil terbaru; v4 sedang disiapkan.
+- Keputusan: Pin `~3.10.x`. Upgrade ke v4 hanya lewat keputusan baru.
+- Alasan: Stabil, MDX v3, mendukung Mermaid dan math lewat plugin resmi.
+- Konsekuensi: Docusaurus adalah static site generator; satu workspace = satu build (lihat D-006).
+
+## D-005: `@mdxeditor/editor` untuk editor visual, CodeMirror 6 untuk source
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Butuh editor yang memahami MDX (JSX, directive, frontmatter, tabel, code block), bukan sekadar markdown.
+- Keputusan: Editor visual memakai `@mdxeditor/editor` (berbasis Lexical, MIT). Mode source memakai CodeMirror 6. Mermaid ditambahkan lewat plugin code block kustom (tidak bawaan).
+- Alasan: Dukungan MDX/JSX dan directive bawaan, code block berbasis CodeMirror, serta mode diff/source. Alternatif yang dipertimbangkan: Tiptap dan Milkdown (lebih fleksibel tetapi MDX harus dibangun sendiri).
+- Konsekuensi: Editor visual menormalisasi markdown saat menyimpan, sehingga perlu fixture suite round-trip dan fallback ke mode source (lihat SPEC 5.3). Math, footnote, dan HTML mentah diperlakukan source-only di editor visual.
+
+## D-006: Reader dibangun per workspace lewat antrean build
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Docusaurus tidak multi-tenant. Mesin dev memiliki memori terbatas.
+- Keputusan: Dev: satu dev server untuk workspace aktif (`WORKSPACE_PATH`). Produksi: antrean build dengan concurrency 1 dan debounce 3 sampai 5 detik; output ke `data/sites/<id>/`. Uji mode Docusaurus Faster di Fase 2.
+- Alasan: Menjaga penggunaan memori dan CPU dapat diprediksi.
+- Konsekuensi: Latensi publish bergantung ukuran situs. Perlu indikator status build di studio.
+
+## D-007: Preview studio dikompilasi di browser dengan konfigurasi remark/rehype bersama
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Preview harus mendekati hasil reader tanpa menunggu build.
+- Keputusan: `packages/mdx-kit` menyediakan komponen dan konfigurasi remark/rehype yang sama untuk reader dan preview (`@mdx-js/mdx`), dijalankan dalam iframe sandbox.
+- Alasan: Konsistensi dan keamanan (MDX adalah kode).
+- Konsekuensi: Preview adalah pendekatan, bukan identik 100% dengan Docusaurus; sediakan tombol "Buka di Reader" untuk hasil final.
+
+## D-008: Build workspace dianggap menjalankan kode
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Docusaurus mengeksekusi MDX dan JS saat build.
+- Keputusan: Build dijalankan di proses terpisah dengan batas waktu dan memori, idealnya container. Konfigurasi workspace hanya berupa data JSON yang divalidasi, bukan kode.
+- Alasan: Mencegah eksekusi kode sembarang dari input pengguna.
+- Konsekuensi: Isolasi penuh dikerjakan di Fase 5; sebelum itu hanya untuk workspace tepercaya (lokal).
+
+## D-009: Windows adalah lingkungan dev utama
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Pengembangan di Windows dengan memori terbatas.
+- Keputusan: Skrip dev per app, path via `node:path`, `.gitattributes` eol=lf, tanpa skrip bash-only. Port: studio 3002, reader 3001, API 4000.
+- Alasan: Menghindari masalah lintas platform dan beban memori.
+- Konsekuensi: Docker Desktop (WSL2) dicoba terakhir dan terpisah dari alur dev harian.
+
+## D-010: Repo workspace bare, tulis via plumbing, reader lewat worktree
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: API menerima `?ref=<branch>`. Dengan satu working tree, menulis ke branch lain butuh `checkout`, yang rawan race dan mengganggu reader yang membaca folder yang sama.
+- Keputusan: Repo workspace dibuat bare. Baca/tulis per ref memakai perintah plumbing git (`cat-file`, `ls-tree`, `hash-object`, `mktree`, `commit-tree`, `update-ref`). Reader membaca dari `git worktree` (checkout `main` atau branch draft) yang diperbarui setelah commit. Semua operasi tulis per workspace diserialisasi dengan mutex.
+- Alasan: Tidak ada state checkout bersama, branch bisa ditulis bersamaan tanpa saling mengganggu, `update-ref` dengan old-value memberi deteksi konflik atomik.
+- Konsekuensi: Logika Git lebih rendah-level dan wajib dites. Worktree reader harus disinkronkan setelah tiap commit/publish. Mutex in-process hanya aman untuk satu instance API.
+
+## D-011: Model kolaborasi: `Y.Text` source sebagai dokumen bersama
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: `@mdxeditor/editor` tidak punya binding Yjs yang matang; menyinkronkan mode visual dan source di atas satu dokumen Yjs sulit dan rawan kehilangan isi.
+- Keputusan: Dokumen bersama berupa satu `Y.Text` berisi source markdown, diikat ke CodeMirror lewat `y-codemirror.next`. Selama sesi kolaborasi aktif, mode visual read-only (atau dimuat ulang dari teks). Simpan tetap lewat API dengan `baseSha` + merge 3 arah sebagai pengaman.
+- Alasan: Teks source adalah sumber kebenaran (sesuai aturan editor), CRDT di level teks andal, dan tidak bergantung pada normalisasi editor visual.
+- Konsekuensi: Pengalaman visual saat kolaborasi terbatas. Spike di Fase 3b untuk memastikan desain editor kompatibel.
+
+## D-012: PGlite untuk DB dev, menggantikan SQLite
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Stack menetapkan SQLite (dev) / PostgreSQL (prod). Di Drizzle skema per dialek berbeda (`sqliteTable` vs `pgTable`), sehingga skema harus ditulis ganda.
+- Keputusan: Dev memakai PGlite (Postgres in-process, berkas di `data/`), prod memakai PostgreSQL. Satu skema `pgTable`, satu dialek migrasi.
+- Alasan: Satu skema dan perilaku SQL identik dev/prod, tanpa Docker, aman di Windows.
+- Konsekuensi: PGlite single-connection; cukup untuk dev dan test. Better Auth dipakai dengan adapter Drizzle dialek `pg`.
+
+## D-013: Studio mengakses API lewat rewrites (same-origin); auth bertahap
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Studio (:3002) dan API (:4000) berbeda origin, sehingga cookie Better Auth dan CSRF menjadi rumit. SPEC juga meminta magic link dan OAuth yang butuh kredensial eksternal.
+- Keputusan: Studio meneruskan `/api/*` ke API lewat rewrites Next.js, jadi browser hanya melihat satu origin. Fase 1 hanya email + password; magic link dan OAuth GitHub/Google di Fase 5.
+- Alasan: Cookie first-party sederhana dan aman; fase awal tidak bergantung pada layanan email/OAuth.
+- Konsekuensi: WebSocket kolaborasi perlu diteruskan juga (atau CORS khusus WS) di Fase 5. CORS API tetap dikonfigurasi ketat untuk akses langsung.
+
+## D-014: Revisi struktur PLAN
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Tinjauan PLAN awal menemukan ketergantungan antar fase yang terbalik, fase terlalu besar, dan butir SPEC yang belum punya tugas.
+- Keputusan:
+  - Workspace contoh pindah dari Fase 1 ke Fase 2 (butuh komponen `mdx-kit` dan reader untuk divalidasi). Templatenya di `examples/sample-workspace/` (di-commit), seed menyalinnya ke `data/workspaces/`. Fase 0 sudah menyediakan versi minimal untuk reader.
+  - Fase 3 dipecah: 3a (layout, explorer, source, preview, simpan) dan 3b (visual, Mermaid, round-trip). Fixture round-trip mulai dikumpulkan di Fase 2.
+  - Dipindah lebih awal: Playwright (Fase 0, skenario e2e ditulis saat fiturnya jadi), kerangka i18n (Fase 3a), tabel audit log (Fase 1).
+  - Kriteria Fase 0: setiap `dev:*` berjalan sendiri-sendiri (memori terbatas); CI cukup lulus di lokal sampai remote ada. `docker-compose.yml` pindah ke Fase 6 (sejalan D-009).
+  - Butir SPEC yang ditambahkan: magic link/OAuth (Fase 5), batas upload (Fase 4), Lighthouse ≥ 95 dan latensi < 10 detik (Fase 6), pilihan plugin pencarian lokal (Fase 2).
+- Alasan: Urutan mengikuti ketergantungan nyata dan risiko terbesar (round-trip, kolaborasi) dihadapi lebih awal.
+- Konsekuensi: Jumlah fase bertambah satu (3a/3b).
+
+## D-015: TypeScript dipin ke `~6.0`, bukan 7
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: TypeScript 7 (compiler native) sudah rilis, tetapi `typescript-eslint` 8.x baru mendukung `>=4.8.4 <6.1.0`.
+- Keputusan: Pin `typescript@~6.0.3` di root dan semua package.
+- Alasan: Linting bertipe (`typescript-eslint`) wajib jalan; TS 6.0 kompatibel dengan Next.js, Docusaurus, dan Vitest.
+- Konsekuensi: Evaluasi ulang saat `typescript-eslint` mendukung TS 7.
+
+## D-016: Versi toolchain: Node ≥ 22.22.1, pnpm 12 dipin, allowlist build script
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Vitest 5 butuh Node `^22.12 || ^24`, lint-staged 17 butuh `>=22.22.1`. pnpm 12 memblokir build script dependency secara default.
+- Keputusan: `engines.node >=22.22.1` (dev dan CI memakai Node 24), `packageManager: pnpm@12.15.0` dengan `engine-strict`. Build script hanya diizinkan lewat `allowBuilds` di `pnpm-workspace.yaml` (awal: `esbuild`).
+- Alasan: Versi identik di mesin dev, CI, dan nanti Docker; build script dependency adalah permukaan serangan supply-chain.
+- Konsekuensi: Dependency baru dengan binary native perlu ditambahkan ke `allowBuilds` secara sadar.
+
+## D-017: Font di-self-host lewat `@fontsource-variable`
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: SPEC meminta Inter + JetBrains Mono. `next/font/google` mengunduh font saat build, yang bisa gagal di jaringan terbatas atau offline.
+- Keputusan: Pakai `@fontsource-variable/inter` dan `@fontsource-variable/jetbrains-mono` (di-bundle bersama app). Token font punya fallback system font.
+- Alasan: Build deterministik tanpa akses jaringan ke Google Fonts; tidak ada request pihak ketiga dari browser pembaca.
+- Konsekuensi: Reader memakai paket yang sama saat tema custom dibuat (Fase 2).
+
+## D-018: Satu konfigurasi ESLint di root; Playwright di root
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Lint per package lewat Turborepo berarti satu proses ESLint per package (boros memori). Playwright menguji beberapa app sekaligus.
+- Keputusan: Aturan ESLint (flat config) didefinisikan di `packages/config/eslint.config.js` dan dijalankan sekali dari root (`eslint . && prettier --check .`). Playwright (`playwright.config.ts`, `e2e/`) di root dengan `workers: 1`, menyalakan API dan studio lewat `webServer`. `tsconfig.json` root hanya untuk file e2e dan ikut dicek oleh `pnpm typecheck`.
+- Alasan: Satu proses lint, aturan terpusat, e2e lintas app tanpa package tambahan.
+- Konsekuensi: Lint tidak di-cache per package oleh Turborepo; bisa dipecah nanti jika repo membesar.
+
+## D-019: Reader: docs di root URL, memuat `.env` root sendiri
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Reader adalah situs dokumentasi murni; Docusaurus tidak membaca `.env`.
+- Keputusan: `routeBasePath: '/'`, blog dan pages dimatikan. `docusaurus.config.ts` memanggil `process.loadEnvFile` untuk `.env` root bila ada (env yang sudah diset tidak ditimpa). `WORKSPACE_PATH` kosong berarti `examples/sample-workspace`.
+- Alasan: Satu `.env` untuk semua app; reader bisa jalan tanpa konfigurasi apa pun.
+- Konsekuensi: Saat build produksi per workspace (Fase 2), `WORKSPACE_PATH` diset oleh antrean build, bukan `.env`. `apps/reader/package.json` sengaja tanpa `"type": "module"`: dengan ESM, webpack memperlakukan file `.docusaurus/*.js` (CommonJS) sebagai ESM murni dan browser gagal dengan `require is not defined`. Dokumen pembuka workspace butuh `slug: /` agar tampil di root URL.
+
+## D-020: Satu proses Vitest di root (`projects`)
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: `turbo run test` menjalankan satu proses Vitest per package secara paralel. Di Windows, Vitest 5 gagal dengan `ENOTEMPTY` karena semua proses berebut `node_modules/.vitest-cache` di root.
+- Keputusan: `pnpm test` = `vitest run` di root dengan `test.projects: ['apps/*', 'packages/*']`. Skrip `test` per package tetap ada untuk dijalankan sendiri-sendiri.
+- Alasan: Menghilangkan race, memakai satu proses (hemat memori), output terkumpul di satu tempat.
+- Konsekuensi: Hasil test tidak di-cache Turborepo; Vitest sendiri cukup cepat untuk ukuran repo ini.

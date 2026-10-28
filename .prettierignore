@@ -1,0 +1,17 @@
+node_modules
+pnpm-lock.yaml
+data
+dist
+build
+.next
+.docusaurus
+.turbo
+coverage
+test-results
+playwright-report
+next-env.d.ts
+# Konten MDX contoh dijaga apa adanya (aturan round-trip, SPEC 5.3)
+examples/**/*.md
+examples/**/*.mdx
+documents
+CLAUDE.md
