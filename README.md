@@ -8,7 +8,7 @@ Platform dokumentasi Markdown/MDX berbasis Git.
 
 Spesifikasi: [`documents/SPEC.md`](documents/SPEC.md) · Rencana: [`documents/PLAN.md`](documents/PLAN.md) · Keputusan: [`documents/DECISIONS.md`](documents/DECISIONS.md)
 
-> Status: **Fase 0 (fondasi)**. Fitur editor, Git storage, dan auth menyusul di fase berikutnya.
+> Status: **Fase 1 (API + Git storage + auth)**. Reader lengkap dan editor studio menyusul di fase berikutnya.
 
 ## Prasyarat
 
@@ -71,6 +71,24 @@ examples/
 e2e/          test Playwright
 data/         workspaces/ dan sites/ (gitignored)
 ```
+
+## API
+
+- Dokumentasi interaktif: `http://localhost:4000/docs` (spec: `/openapi.json`).
+- Auth: Better Auth di `/auth/*` (dari browser lewat studio: `/api/auth/*`). Fase 1: email + password.
+- Peran per workspace: Owner, Admin, Editor, Viewer.
+- Satu simpan = satu commit atas nama user. Kirim `baseSha` (SHA yang terakhir dibaca, atau `null` untuk file baru); bila file sudah berubah, API membalas `409` dengan `currentSha`.
+- Data di `DATA_DIR` (default `data/`):
+
+```
+data/
+  db/                         PGlite (dev)
+  workspaces/<id>/repo.git    repo Git bare (sumber kebenaran)
+  workspaces/<id>/main        worktree branch main (dibaca reader)
+  trash/                      workspace yang dihapus
+```
+
+Skema DB diubah lewat `apps/api/src/db/schema.ts`, lalu `pnpm --filter @knowledge-arch/api db:generate`. Migrasi diterapkan otomatis saat API start.
 
 ## Reader dan workspace
 

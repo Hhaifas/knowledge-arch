@@ -1,10 +1,51 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  STUDIO_ORIGIN: z.url().default('http://localhost:3002'),
-});
+// src/env.ts dan dist/env.js sama-sama tiga tingkat di bawah root repo.
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+const DEV_AUTH_SECRET = 'dev-only-secret-ganti-di-produksi-0000000000';
+
+const booleanFlag = z
+  .enum(['true', 'false', '1', '0'])
+  .default('false')
+  .transform((v) => v === 'true' || v === '1');
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    STUDIO_ORIGIN: z.url().default('http://localhost:3002'),
+    /** Root data: workspaces/, sites/, db/, trash/ (D-002). */
+    DATA_DIR: z.string().min(1).default(path.join(repoRoot, 'data')),
+    /** `postgres://...` untuk PostgreSQL; kosong = PGlite di DATA_DIR/db (D-012). */
+    DATABASE_URL: z.string().optional(),
+    BETTER_AUTH_SECRET: z.string().min(32).optional(),
+    /** URL publik API sebagaimana dilihat Better Auth. */
+    BETTER_AUTH_URL: z.url().default('http://localhost:4000'),
+    /** Percayai X-Forwarded-For (aktifkan hanya di belakang proxy tepercaya). */
+    TRUST_PROXY: booleanFlag,
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
+    AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(30),
+  })
+  .transform((env, ctx) => {
+    if (env.NODE_ENV === 'production' && !env.BETTER_AUTH_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BETTER_AUTH_SECRET'],
+        message: 'Wajib diisi (minimal 32 karakter) di produksi',
+      });
+      return z.NEVER;
+    }
+    const dataDir = path.resolve(env.DATA_DIR);
+    return {
+      ...env,
+      DATA_DIR: dataDir,
+      DATABASE_URL: env.DATABASE_URL || `pglite://${path.join(dataDir, 'db')}`,
+      BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
+    };
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

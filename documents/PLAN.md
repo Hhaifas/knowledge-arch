@@ -23,15 +23,15 @@ Jika breakdown di bawah perlu diubah, perbarui file ini dan catat alasannya di D
 
 ## Fase 1: API + Git storage + Auth
 
-- [ ] Modul Git (`simple-git`): repo workspace bare, baca tree/file per ref, tulis via plumbing (`hash-object`/`mktree`/`commit-tree`/`update-ref`), commit dengan author user (D-010)
-- [ ] Kunci tulis per workspace (mutex) + test penulisan bersamaan
-- [ ] Worktree untuk reader (checkout `main`/branch dari repo bare) yang diperbarui setelah commit
-- [ ] Path-safety (normalisasi, cegah traversal) + unit test
-- [ ] Skema DB (Drizzle, PGlite di dev / PostgreSQL di prod; D-012): user, workspace, member, role, token, audit_log
-- [ ] Auth (Better Auth, email + password) + middleware RBAC; studio mengakses API lewat rewrites `/api/*` (D-013)
-- [ ] Endpoint workspace, tree, files (GET/PUT/DELETE, move/copy) dengan `baseSha` dan deteksi konflik
-- [ ] OpenAPI otomatis, rate limiting, CORS
-- [ ] Audit log untuk aksi penting (tulis file, ubah member, hapus workspace)
+- [x] Modul Git (`simple-git`): repo workspace bare, baca tree/file per ref, tulis via plumbing (`hash-object`/`mktree`/`commit-tree`/`update-ref`), commit dengan author user (D-010)
+- [x] Kunci tulis per workspace (mutex) + test penulisan bersamaan
+- [x] Worktree untuk reader (checkout `main`/branch dari repo bare) yang diperbarui setelah commit
+- [x] Path-safety (normalisasi, cegah traversal) + unit test
+- [x] Skema DB (Drizzle, PGlite di dev / PostgreSQL di prod; D-012): user, workspace, member, role, token, audit_log
+- [x] Auth (Better Auth, email + password) + middleware RBAC; studio mengakses API lewat rewrites `/api/*` (D-013)
+- [x] Endpoint workspace, tree, files (GET/PUT/DELETE, move/copy) dengan `baseSha` dan deteksi konflik
+- [x] OpenAPI otomatis, rate limiting, CORS
+- [x] Audit log untuk aksi penting (tulis file, ubah member, hapus workspace)
 
 **Selesai bila:** CRUD file via API menghasilkan commit Git valid; test path-safety, konflik, kunci tulis, dan RBAC lulus.
 

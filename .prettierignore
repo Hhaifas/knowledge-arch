@@ -15,3 +15,5 @@ examples/**/*.md
 examples/**/*.mdx
 documents
 CLAUDE.md
+# Migrasi hasil drizzle-kit (jangan diformat ulang)
+apps/api/drizzle

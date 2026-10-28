@@ -4,11 +4,25 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "build/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "build/**"],
+      "env": ["API_ORIGIN", "READER_URL", "WORKSPACE_PATH"]
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "NODE_ENV",
+        "API_*",
+        "STUDIO_ORIGIN",
+        "DATA_DIR",
+        "DATABASE_URL",
+        "BETTER_AUTH_*",
+        "TRUST_PROXY",
+        "RATE_LIMIT_*",
+        "AUTH_RATE_LIMIT_*",
+        "WORKSPACE_PATH",
+        "READER_URL"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]

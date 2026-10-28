@@ -50,6 +50,7 @@ pnpm format            # prettier --write
 pnpm typecheck         # tsc --noEmit (semua package + e2e)
 pnpm test              # vitest (satu proses di root, D-020)
 pnpm test:e2e          # playwright (butuh: pnpm exec playwright install chromium)
+pnpm --filter @knowledge-arch/api db:generate   # buat migrasi dari src/db/schema.ts
 docker compose up      # full stack (menyusul di Fase 6, D-014)
 ```
 

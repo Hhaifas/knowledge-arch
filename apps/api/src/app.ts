@@ -1,18 +1,79 @@
-import { Hono } from 'hono';
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { Scalar } from '@scalar/hono-api-reference';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
-import type { Env } from './env.ts';
+import type { AppEnv, Services } from './context.ts';
+import { handleError, httpError } from './http/errors.ts';
+import { clientIp, sessionMiddleware } from './http/middleware.ts';
+import { rateLimit } from './lib/rate-limit.ts';
+import { fileRoutes } from './routes/files.ts';
+import { validationHook } from './routes/validation.ts';
+import { workspaceRoutes } from './routes/workspaces.ts';
 
-export function createApp(env: Env) {
-  const app = new Hono();
+const MINUTE = 60_000;
+
+export function createApp(services: Services) {
+  const { env, auth } = services;
+  const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
+  const ip = (c: Parameters<typeof clientIp>[0]) => clientIp(c, env.TRUST_PROXY);
 
   // Studio memakai rewrites same-origin (D-013); CORS hanya untuk akses langsung dari studio.
   app.use('*', cors({ origin: env.STUDIO_ORIGIN, credentials: true }));
+  app.onError(handleError);
+  app.notFound((c) => c.json({ error: 'not_found' }, 404));
 
   app.get('/health', (c) =>
     c.json({ status: 'ok', service: 'knowledge-arch-api', time: new Date().toISOString() }),
   );
 
-  app.notFound((c) => c.json({ error: 'not_found' }, 404));
+  // Endpoint login/daftar dibatasi lebih ketat per IP (cegah brute force).
+  app.use(
+    '/auth/*',
+    rateLimit({
+      windowMs: MINUTE,
+      limit: env.AUTH_RATE_LIMIT_PER_MINUTE,
+      key: (c) => `auth:${ip(c)}`,
+    }),
+  );
+  app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
+
+  app.use(
+    '/workspaces/*',
+    bodyLimit({
+      maxSize: 4 * 1024 * 1024,
+      onError: () => {
+        throw httpError(413, 'payload_too_large');
+      },
+    }),
+  );
+  app.use('/workspaces', sessionMiddleware(services));
+  app.use('/workspaces/*', sessionMiddleware(services));
+  const apiLimit = rateLimit({
+    windowMs: MINUTE,
+    limit: env.RATE_LIMIT_PER_MINUTE,
+    key: (c) => c.get('user')?.id ?? `ip:${ip(c)}`,
+  });
+  app.use('/workspaces', apiLimit);
+  app.use('/workspaces/*', apiLimit);
+
+  app.route('/', workspaceRoutes(services));
+  app.route('/', fileRoutes(services));
+
+  app.get('/openapi.json', (c) => {
+    const doc = app.getOpenAPI31Document({
+      openapi: '3.1.0',
+      info: { title: 'knowledge-arch API', version: '0.1.0' },
+      servers: [{ url: env.BETTER_AUTH_URL }],
+    });
+    // Rapikan path wildcard Hono (`{path{.+}}`) menjadi parameter OpenAPI biasa.
+    const paths = Object.fromEntries(
+      Object.entries(doc.paths ?? {}).map(([p, item]) => [p.replace('{path{.+}}', '{path}'), item]),
+    );
+    return c.json({ ...doc, paths });
+  });
+  app.get('/docs', Scalar({ url: '/openapi.json', pageTitle: 'knowledge-arch API' }));
 
   return app;
 }
+
+export type App = ReturnType<typeof createApp>;

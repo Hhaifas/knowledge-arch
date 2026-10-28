@@ -200,3 +200,56 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
 - Keputusan: `pnpm test` = `vitest run` di root dengan `test.projects: ['apps/*', 'packages/*']`. Skrip `test` per package tetap ada untuk dijalankan sendiri-sendiri.
 - Alasan: Menghilangkan race, memakai satu proses (hemat memori), output terkumpul di satu tempat.
 - Konsekuensi: Hasil test tidak di-cache Turborepo; Vitest sendiri cukup cepat untuk ukuran repo ini.
+
+## D-021: Detail implementasi storage Git (melengkapi D-010)
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: D-010 menetapkan repo bare + plumbing. Implementasi di Windows menemukan beberapa jebakan.
+- Keputusan:
+  - Layout: `data/workspaces/<uuid>/repo.git` (bare) dan `data/workspaces/<uuid>/main` (worktree untuk reader). ID workspace selalu UUID, sehingga aman dipakai sebagai nama folder.
+  - Tulis: index sementara (`GIT_INDEX_FILE`) + `GIT_WORK_TREE` ke folder kosong sekali pakai (`update-index --force-remove` menolak jalan tanpa work tree) → `read-tree`, `hash-object -w --no-filters` (byte apa adanya, tanpa konversi CRLF), `update-index` dalam batch, `write-tree`, `commit-tree --no-gpg-sign`, lalu `update-ref <baru> <lama>` sebagai compare-and-swap. Bila tree tidak berubah, tidak ada commit.
+  - Environment proses git diisolasi: hanya `PATH`/`SystemRoot`/`TEMP` dan sejenisnya yang diwariskan, `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null` (literal ini dikenali Git for Windows, `os.devNull` tidak), `GIT_TERMINAL_PROMPT=0`. simple-git 4 mewajibkan setiap variabel `GIT_*` didaftarkan di `allowEnvironment`; hanya variabel di atas plus identitas author yang didaftarkan.
+  - Repo dibuat dengan `core.autocrlf=false` dan `core.eol=lf`. Worktree disinkronkan dengan `reset --hard` setelah commit ke `main`; gagal sinkron dicatat di log, tetapi commit tetap berlaku.
+  - Satu operasi tulis per workspace pada satu waktu (`KeyedMutex`).
+- Alasan: Config git milik mesin pengguna (gpgsign, autocrlf, hooksPath) tidak boleh mengubah perilaku server. Byte yang disimpan harus identik dengan yang dikirim (aturan round-trip).
+- Konsekuensi: Commit tidak ditandatangani GPG. Di Windows satu simpan menjalankan sekitar 9 proses git (sekitar 0,7 detik); di Linux jauh lebih cepat. Optimasi (mis. `git fast-import` atau proses persisten) bisa dipertimbangkan bila perlu.
+
+## D-022: Kontrak API file dan workspace
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: SPEC 7 menyebut endpoint, tetapi belum mengatur semantik konflik, encoding, dan penghapusan.
+- Keputusan:
+  - `PUT /workspaces/:id/files/*path`: body `{ branch?, content, encoding?: 'utf-8'|'base64', baseSha: string|null, message? }`. `baseSha: null` = harus file baru. SHA tidak cocok → `409 { error: 'conflict', expectedSha, currentSha }`.
+  - `DELETE` wajib `?baseSha=` agar tidak menghapus edit orang lain.
+  - `POST /workspaces/:id/files:move` dan `files:copy` sesuai SPEC; berlaku untuk file maupun folder (seluruh isi, satu commit). `baseSha` opsional untuk file.
+  - `GET` file mengembalikan `utf-8` bila isinya UTF-8 valid, selain itu `base64`. Batas 2 MB per file, body 4 MB.
+  - Path wildcard didefinisikan sebagai `{path{.+}}` agar boleh berisi `/`; di `openapi.json` ditulis ulang menjadi `{path}`.
+  - Akses: tanpa login 401, bukan member 404 (keberadaan workspace tidak bocor), peran kurang 403. Matriks: Viewer baca; Editor + tulis file; Admin + ubah workspace dan kelola member; Owner + hapus workspace.
+  - Hapus workspace memindahkan folder ke `data/trash/<id>-<waktu>`, bukan menghapus permanen.
+  - Error domain dipetakan ke JSON `{ error, ... }` yang konsisten; error tak dikenal → 500 tanpa detail internal.
+- Alasan: Tidak ada penimpaan diam-diam (SPEC 10: dua user tanpa kehilangan data) dan tidak ada kehilangan data yang tidak bisa dipulihkan.
+- Konsekuensi: Klien (studio, Fase 3a) wajib menyimpan `sha` terakhir per file dan menangani 409.
+
+## D-023: Auth, rate limit, migrasi DB, dan test API
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Implementasi D-012 dan D-013.
+- Keputusan:
+  - Better Auth: `baseURL` = URL API (`BETTER_AUTH_URL`), `basePath: '/auth'`, `trustedOrigins` = origin studio. Di luar produksi tersedia secret dev bawaan (dengan peringatan); di produksi `BETTER_AUTH_SECRET` wajib. Telemetry dimatikan.
+  - Rate limit fixed-window in-memory: `/auth/*` per IP (default 30/menit), endpoint workspace per user atau IP (default 300/menit). `X-Forwarded-For` hanya dipercaya bila `TRUST_PROXY=true`.
+  - Migrasi: `drizzle-kit generate` → `apps/api/drizzle/*.sql` (di-commit, tidak diformat Prettier), diterapkan otomatis saat API start. Perubahan skema yang destruktif tetap harus ditanyakan dulu (CLAUDE.md).
+  - Test API memakai PGlite in-memory (`pglite://memory`) dan folder data sementara, dengan endpoint Better Auth sungguhan. File test API dijalankan berurutan (`fileParallelism: false`) karena PGlite (WASM) dan proses git berat di mesin dev.
+- Alasan: Sederhana untuk satu instance API dan tim kecil (SPEC 1).
+- Konsekuensi: Rate limit dan mutex tidak berbagi state antar-instance; perlu store bersama (mis. Redis) bila API diskalakan horizontal.
+
+## D-024: Turborepo meneruskan env aplikasi ke task `dev`
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Turborepo 2 memakai strict env mode; variabel seperti `DATA_DIR` atau `WORKSPACE_PATH` yang diset di shell tidak sampai ke `pnpm dev:*`. Ditemukan saat uji asap Fase 1: API diam-diam memakai `data/` default.
+- Keputusan: `turbo.json` mendaftarkan env aplikasi di `passThroughEnv` untuk task `dev`, dan env yang memengaruhi hasil build (`API_ORIGIN`, `READER_URL`, `WORKSPACE_PATH`) di `env` task `build`.
+- Alasan: Override env lewat shell harus bekerja seperti yang diharapkan; build tetap ter-cache dengan benar.
+- Konsekuensi: Variabel env baru untuk app perlu ditambahkan ke `turbo.json`.
