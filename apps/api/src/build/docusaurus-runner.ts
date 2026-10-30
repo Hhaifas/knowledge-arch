@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { constants as osConstants, setPriority } from 'node:os';
 import path from 'node:path';
 import type { WorkspaceStorage } from '../git/storage.ts';
 import type { BuildRunner } from './queue.ts';
@@ -16,6 +17,8 @@ export interface DocusaurusRunnerOptions {
   maxMemoryMb: number;
   /** Aktifkan Docusaurus Faster (D-025). */
   faster: boolean;
+  /** Jumlah worker thread SSG (D-038). */
+  ssgWorkers: number;
 }
 
 const LOG_TAIL = 4000;
@@ -56,6 +59,7 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
           WORKSPACE_PATH: worktree,
           DOCUSAURUS_GENERATED_FILES_DIR_NAME: path.join(workDir, 'generated'),
           DOCUSAURUS_FASTER: options.faster ? 'true' : 'false',
+          DOCUSAURUS_SSG_WORKER_THREAD_COUNT: String(options.ssgWorkers),
         },
       },
     );
@@ -91,6 +95,14 @@ function runProcess(
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
+    // Build adalah kerja latar: jangan merebut CPU dari API/studio (D-038).
+    if (child.pid !== undefined) {
+      try {
+        setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL);
+      } catch {
+        // Tidak fatal: build tetap jalan dengan prioritas normal.
+      }
+    }
     let output = '';
     const collect = (chunk: Buffer) => {
       output = (output + chunk.toString('utf8')).slice(-LOG_TAIL);

@@ -47,6 +47,8 @@ const envSchema = z
       .positive()
       .default(10 * 60_000),
     BUILD_MAX_MEMORY_MB: z.coerce.number().int().min(256).default(1536),
+    /** Worker thread SSG per build antrean; kecil agar mesin dev tidak kehabisan memori (D-038). */
+    BUILD_SSG_WORKERS: z.coerce.number().int().min(1).max(16).default(2),
     /** Docusaurus Faster (rspack + swc) untuk build antrean (D-025). */
     DOCUSAURUS_FASTER: booleanFlag('true'),
   })

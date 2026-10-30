@@ -24,6 +24,7 @@ const builds = new BuildQueue({
     timeoutMs: env.BUILD_TIMEOUT_MS,
     maxMemoryMb: env.BUILD_MAX_MEMORY_MB,
     faster: env.DOCUSAURUS_FASTER,
+    ssgWorkers: env.BUILD_SSG_WORKERS,
   }),
   onError: (workspaceId, error) => console.error(`Build ${workspaceId} gagal:`, error),
 });

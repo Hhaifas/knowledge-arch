@@ -17,7 +17,10 @@ dist/
 .turbo/
 *.tsbuildinfo
 next-env.d.ts
-!apps/api/src/build/
+# Hanya folder hasil build di root app/package (mis. apps/reader/build), bukan
+# folder kode sumber bernama build seperti apps/api/src/build.
+/apps/*/build/
+/packages/*/build/
 
 # test
 coverage/

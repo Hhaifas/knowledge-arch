@@ -16,7 +16,22 @@ loadRootEnv();
 const workspace = resolveWorkspace();
 const workspaceStatic = path.join(workspace.root, 'static');
 // Docusaurus Faster (rspack + swc) aktif kecuali DOCUSAURUS_FASTER=false (D-025).
-const faster = process.env.DOCUSAURUS_FASTER !== 'false';
+// Cache persisten rspack (eksperimental) dimatikan: cache yang basi membuat build gagal
+// dengan "require.resolveWeak is not a function" (D-038).
+const faster =
+  process.env.DOCUSAURUS_FASTER === 'false'
+    ? false
+    : {
+        swcJsLoader: true,
+        swcJsMinimizer: true,
+        swcHtmlMinimizer: true,
+        lightningCssMinimizer: true,
+        mdxCrossCompilerCache: true,
+        rspackBundler: true,
+        rspackPersistentCache: false,
+        ssgWorkerThreads: true,
+        gitEagerVcs: true,
+      };
 
 const config: Config = {
   title: 'knowledge-arch',

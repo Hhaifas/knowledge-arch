@@ -268,7 +268,7 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
   | Faster        | 162 dtk | sekitar 475 MB                    |
 
   Kedua hasil lolos pemeriksaan render yang sama (Mermaid, KaTeX, tab, komponen, gambar, dark mode, mobile). Lewat antrean API, build Faster selesai dalam 95 detik.
-- Konsekuensi: Butuh `@docusaurus/faster` (binary native swc/rspack; postinstall `@swc/core` ditolak di `allowBuilds` karena binary datang dari paket per platform). Bila ada masalah kompatibilitas plugin, matikan dengan `DOCUSAURUS_FASTER=false`.
+- Konsekuensi: Butuh `@docusaurus/faster` (binary native swc/rspack; postinstall `@swc/core` ditolak di `allowBuilds` karena binary datang dari paket per platform). Bila ada masalah kompatibilitas plugin, matikan dengan `DOCUSAURUS_FASTER=false`. Cache persisten rspack dimatikan (D-038).
 
 ## D-026: Konfigurasi reader untuk konten pengguna
 
@@ -402,7 +402,7 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
   - Membuat branch menolak nama yang sudah ada atau bentrok prefiks (`a` vs `a/b`). Menghapus `main` ditolak, dan hapus branch wajib `expected`.
   - Audit log: `file.restore`, `branch.create`, `branch.delete`, `branch.publish`, `asset.upload`.
 - Alasan: Tetap di model plumbing + compare-and-swap yang sudah dites; tidak ada state checkout bersama, dan tidak ada yang tertimpa diam-diam (publish selalu persis versi yang ditinjau).
-- Konsekuensi: Butuh git ≥ 2.38 (dipakai `merge-tree --write-tree`; mesin dev 2.38.1). `--follow` hanya untuk file, bukan folder. Status branch (ahead/behind) dihitung per permintaan dengan beberapa proses git per branch, cukup untuk puluhan branch (SPEC 1). Studio menyimpan branch aktif di URL (`?branch=`), dan draf lokal disimpan per branch. Temuan saat e2e Fase 4: build produksi reader dalam mode Docusaurus Faster (rspack) gagal dengan `require.resolveWeak is not a function` di registry hasil generate, juga untuk workspace contoh tanpa perubahan Fase 4; mode webpack (`DOCUSAURUS_FASTER=false`) berhasil. Publish tetap memicu build, tetapi dengan default Faster build itu gagal sampai masalah ini diselidiki (lihat D-025).
+- Konsekuensi: Butuh git ≥ 2.38 (dipakai `merge-tree --write-tree`; mesin dev 2.38.1). `--follow` hanya untuk file, bukan folder. Status branch (ahead/behind) dihitung per permintaan dengan beberapa proses git per branch, cukup untuk puluhan branch (SPEC 1). Studio menyimpan branch aktif di URL (`?branch=`), dan draf lokal disimpan per branch. Temuan saat e2e Fase 4: build produksi reader dalam mode Docusaurus Faster (rspack) gagal dengan `require.resolveWeak is not a function` di registry hasil generate, juga untuk workspace contoh tanpa perubahan Fase 4; mode webpack (`DOCUSAURUS_FASTER=false`) berhasil. Penyebab dan perbaikan: D-038.
 
 ## D-036: Unggah aset gambar
 
@@ -430,3 +430,13 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
   - Panel kanan menjadi tab: Outline, Properti, Riwayat. Membuka versi dari Riwayat menampilkan diff versi itu ↔ versi tersimpan dengan tombol "Pulihkan versi ini" (konfirmasi), dan Blame menampilkan commit/author per baris.
 - Alasan: Satu sumber untuk isi sisipan di kedua editor; perubahan dari form setara dengan edit manual di Source (diff minimal).
 - Konsekuensi: Field frontmatter lain hanya bisa diedit di Source. Label UI bawaan MDXEditor (toolbar, dialog gambar) masih berbahasa Inggris (Fase 6).
+
+## D-038: Docusaurus Faster tanpa cache persisten rspack
+
+- Status: Diterima
+- Tanggal: 2026-10-30
+- Konteks: Build produksi reader dalam mode Faster gagal dengan `require.resolveWeak is not a function` (catatan di D-035). Penyelidikan: rspack meninggalkan `require.resolveWeak(...)` dan `require(...)` mentah di `@generated/registry.js` dan `client-modules.js`, artinya modul itu dipulihkan dari cache persisten rspack (`node_modules/.cache/rspack`, flag eksperimental `rspackPersistentCache`) dalam keadaan rusak. Bukti: build yang sama berhasil dengan `DOCUSAURUS_NO_PERSISTENT_CACHE=1`, berhasil setelah cache dikosongkan (dingin dan hangat), dan berhasil bila kunci cache berubah. rspack 1.7.12 murni menangani `require.resolveWeak` dengan benar. Pemicu kerusakan tidak bisa direproduksi (ganti isi workspace, ganti folder generated, build yang dibunuh di tengah jalan semuanya tetap sukses), sehingga mengosongkan cache saja tidak cukup.
+- Keputusan: Faster tetap aktif (rspack, swc, lightningcss, worker SSG), tetapi `rspackPersistentCache: false` di `future.faster` (`apps/reader/docusaurus.config.ts`). `DOCUSAURUS_FASTER=false` tetap menjadi jalan keluar ke webpack.
+- Alasan: Perbaikan cepat yang menghilangkan sumber masalah, dengan build tetap jauh lebih cepat daripada webpack. Workspace contoh: Faster tanpa cache persisten 34 detik, webpack 296 detik (mesin dev). Diverifikasi juga dengan cache basi lama terpasang: build sukses karena cache tidak dibaca.
+- Tambahan: Setelah build tidak lagi gagal cepat, build antrean yang dipicu publish berjalan penuh bersamaan dengan Next dev dan reader dev, dan di mesin dev (7,7 GB, 12 thread) membuat studio sangat lambat sampai tiga test e2e kehabisan waktu. Karena itu runner API menjalankan build dengan prioritas proses di bawah normal dan membatasi worker SSG lewat `BUILD_SSG_WORKERS` (default 2, diteruskan sebagai `DOCUSAURUS_SSG_WORKER_THREAD_COUNT`).
+- Konsekuensi: Setiap build mengompilasi dari nol (tidak ada percepatan build hangat); masih cukup cepat untuk antrean concurrency 1. Folder `node_modules/.cache/rspack` lama tidak dipakai lagi dan boleh dihapus. Cache persisten bisa dicoba lagi setelah naik versi rspack/Docusaurus.
