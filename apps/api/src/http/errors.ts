@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { ConflictError, StorageError } from '../git/errors.ts';
+import { ConflictError, MergeConflictError, StorageError } from '../git/errors.ts';
 import { UnsafePathError } from '../lib/path-safety.ts';
 
 const storageStatus: Record<StorageError['code'], ContentfulStatusCode> = {
@@ -12,6 +12,9 @@ const storageStatus: Record<StorageError['code'], ContentfulStatusCode> = {
   invalid_ref: 400,
   path_conflict: 409,
   workspace_exists: 409,
+  branch_exists: 409,
+  protected_branch: 400,
+  nothing_to_publish: 409,
 };
 
 /** Error HTTP dengan body JSON `{ error, ... }` yang konsisten. */
@@ -41,6 +44,9 @@ export function handleError(err: Error, c: Context): Response {
       },
       409,
     );
+  }
+  if (err instanceof MergeConflictError) {
+    return c.json({ error: 'merge_conflict', paths: err.paths }, 409);
   }
   if (err instanceof StorageError) {
     return c.json({ error: err.code, message: err.message }, storageStatus[err.code]);

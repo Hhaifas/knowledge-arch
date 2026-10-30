@@ -1,0 +1,20 @@
+export const tim = ['Ani', 'Budi'];
+
+<Tabs groupId="os" queryString="os" lazy>
+  <TabItem value="win" label="Windows" attributes={{ className: 'tab-win' }}>
+    Jalankan di **PowerShell**.
+  </TabItem>
+  <TabItem value="mac" label="macOS">
+    Jalankan di Terminal.
+  </TabItem>
+</Tabs>
+
+<Admonition type="note" title={`Tim: ${tim.join(', ')}`}>
+  Judul dari ekspresi template.
+</Admonition>
+
+Teks dengan komponen inline <Card title="Inline" /> di tengah paragraf.
+
+<>
+  Fragment dengan isi.
+</>

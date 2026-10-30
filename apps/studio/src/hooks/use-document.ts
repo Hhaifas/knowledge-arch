@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, type FileDoc } from '@/lib/api';
-import { draftDecision, drafts, type Draft } from '@/lib/drafts';
+import { draftDecision, draftPath, drafts, type Draft } from '@/lib/drafts';
 
 export type SaveStatus = 'clean' | 'dirty' | 'draft' | 'saving' | 'saved' | 'conflict' | 'error';
 
@@ -20,12 +20,14 @@ const DRAFT_DELAY_MS = 800;
  * - Draf lokal hanya cadangan di browser; tidak pernah dikirim ke Git tanpa aksi Simpan.
  * - Konflik (409) tidak pernah diselesaikan otomatis: pengguna memilih.
  */
-export function useDocument(workspaceId: string, path: string) {
+export function useDocument(workspaceId: string, path: string, branch: string) {
   const queryClient = useQueryClient();
-  const queryKey = ['file', workspaceId, path];
+  const queryKey = ['file', workspaceId, branch, path];
+  // Kunci draf lokal per branch.
+  const draftKey = draftPath(branch, path);
   const query = useQuery({
     queryKey,
-    queryFn: () => api.readFile(workspaceId, path),
+    queryFn: () => api.readFile(workspaceId, path, branch),
     staleTime: Infinity,
   });
 
@@ -37,6 +39,8 @@ export function useDocument(workspaceId: string, path: string) {
   const staleDraft = useRef<Draft | null>(null);
   const latest = useRef<string | null>(null);
   latest.current = content;
+  // Satu simpan pada satu waktu: dua PUT dengan baseSha sama akan saling konflik.
+  const saving = useRef(false);
 
   const editable = query.data?.encoding === 'utf-8';
   const dirty = base !== null && content !== null && content !== base.content;
@@ -46,7 +50,7 @@ export function useDocument(workspaceId: string, path: string) {
     const file = query.data;
     if (!file || base || file.encoding !== 'utf-8') return;
     const server = { sha: file.sha, content: file.content };
-    const draft = drafts.get(workspaceId, path);
+    const draft = drafts.get(workspaceId, draftKey);
     const decision = draftDecision(draft, server);
     setBase(server);
     if (decision === 'restore' && draft) {
@@ -59,25 +63,25 @@ export function useDocument(workspaceId: string, path: string) {
         staleDraft.current = draft;
         setDraftNotice('stale');
       } else if (draft) {
-        drafts.remove(workspaceId, path); // draf sama dengan server: tidak berguna lagi
+        drafts.remove(workspaceId, draftKey); // draf sama dengan server: tidak berguna lagi
       }
     }
-  }, [query.data, base, workspaceId, path]);
+  }, [query.data, base, workspaceId, draftKey]);
 
   // Autosave draf lokal (debounce). Draf dihapus begitu isi kembali sama dengan server.
   useEffect(() => {
     if (!base || content === null || draftNotice === 'stale') return;
     if (!dirty) {
-      drafts.remove(workspaceId, path);
+      drafts.remove(workspaceId, draftKey);
       return;
     }
     const timer = setTimeout(() => {
-      if (drafts.set(workspaceId, path, { content, baseSha: base.sha })) {
+      if (drafts.set(workspaceId, draftKey, { content, baseSha: base.sha })) {
         setStatus((s) => (s === 'dirty' ? 'draft' : s));
       }
     }, DRAFT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [content, base, dirty, draftNotice, workspaceId, path]);
+  }, [content, base, dirty, draftNotice, workspaceId, draftKey]);
 
   // Peringatan saat menutup tab dengan perubahan belum disimpan.
   useEffect(() => {
@@ -104,20 +108,25 @@ export function useDocument(workspaceId: string, path: string) {
       if (!base || text === null) return;
       const forced = options.baseSha !== undefined;
       if (!forced && text === base.content) return; // tidak ada edit: jangan buat commit
+      if (saving.current) return;
+      saving.current = true;
       setStatus('saving');
       try {
         const result = await api.writeFile(workspaceId, path, {
+          branch,
           content: text,
           baseSha: forced ? (options.baseSha ?? null) : base.sha,
         });
         const saved = { sha: result.sha ?? base.sha, content: text };
         setBase(saved);
         setConflict(null);
-        drafts.remove(workspaceId, path);
+        drafts.remove(workspaceId, draftKey);
         queryClient.setQueryData<FileDoc>(queryKey, (old) =>
           old ? { ...old, sha: saved.sha, content: text, commit: result.commit } : old,
         );
-        void queryClient.invalidateQueries({ queryKey: ['tree', workspaceId] });
+        void queryClient.invalidateQueries({ queryKey: ['tree', workspaceId, branch] });
+        void queryClient.invalidateQueries({ queryKey: ['history', workspaceId, branch] });
+        void queryClient.invalidateQueries({ queryKey: ['branches', workspaceId] });
         // Pengguna mungkin mengetik lagi selama request berjalan.
         setStatus(latest.current === text ? 'saved' : 'dirty');
       } catch (error) {
@@ -128,24 +137,26 @@ export function useDocument(workspaceId: string, path: string) {
           setStatus('error');
           throw error;
         }
+      } finally {
+        saving.current = false;
       }
     },
-    [base, workspaceId, path, queryClient],
+    [base, workspaceId, path, branch, draftKey, queryClient],
   );
 
   /** Muat versi server terbaru dan buang perubahan lokal (pilihan pengguna saat konflik). */
   const loadServerVersion = useCallback(async () => {
     const file = await queryClient.fetchQuery({
       queryKey,
-      queryFn: () => api.readFile(workspaceId, path),
+      queryFn: () => api.readFile(workspaceId, path, branch),
       staleTime: 0,
     });
     setBase({ sha: file.sha, content: file.content });
     setContent(file.content);
     setConflict(null);
     setStatus('clean');
-    drafts.remove(workspaceId, path);
-  }, [queryClient, workspaceId, path]);
+    drafts.remove(workspaceId, draftKey);
+  }, [queryClient, workspaceId, path, branch, draftKey]);
 
   const overwrite = useCallback(
     () => save({ baseSha: conflict?.currentSha ?? null }),
@@ -161,14 +172,14 @@ export function useDocument(workspaceId: string, path: string) {
   }, [change]);
 
   const discardDraft = useCallback(() => {
-    drafts.remove(workspaceId, path);
+    drafts.remove(workspaceId, draftKey);
     staleDraft.current = null;
     if (draftNotice === 'restored' && base) {
       setContent(base.content);
       setStatus('clean');
     }
     setDraftNotice(null);
-  }, [workspaceId, path, draftNotice, base]);
+  }, [workspaceId, draftKey, draftNotice, base]);
 
   return {
     file: query.data,
@@ -176,6 +187,10 @@ export function useDocument(workspaceId: string, path: string) {
     error: query.error,
     editable,
     content,
+    /** Isi versi server terakhir (dasar diff dan deteksi perubahan). */
+    savedContent: base?.content ?? null,
+    /** SHA versi server terakhir (baseSha untuk simpan/restore). */
+    savedSha: base?.sha ?? null,
     dirty,
     status,
     conflict,

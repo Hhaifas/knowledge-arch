@@ -12,7 +12,14 @@ export interface Draft {
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+// `path` boleh berupa `branch:path` untuk branch selain main (lihat draftPath); kunci main
+// tetap sama seperti sebelum ada branch agar draf lama tidak hilang.
 const key = (workspaceId: string, path: string) => `ka:draft:${workspaceId}:${path}`;
+
+/** Identitas draf per branch: draf di branch draf tidak bercampur dengan draf di main. */
+export function draftPath(branch: string, path: string): string {
+  return branch === 'main' ? path : `@${branch}:${path}`;
+}
 
 export function createDraftStore(storage: () => StorageLike | undefined) {
   // Akses storage bisa melempar (mode privat, kuota penuh); draf hanya kenyamanan.

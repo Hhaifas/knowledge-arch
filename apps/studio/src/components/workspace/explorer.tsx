@@ -50,13 +50,16 @@ import {
   isDocument,
   isSameOrInside,
   joinPath,
-  newDocumentContent,
   validateName,
 } from '@/lib/paths';
+import { TEMPLATE_IDS, templateContent, type TemplateId } from '@/lib/templates';
 import { ancestorDirs, buildTree, type TreeNode } from '@/lib/tree';
 
 interface Props {
   workspaceId: string;
+  branch: string;
+  /** Permintaan dari luar (command palette) untuk membuka dialog file/folder baru. */
+  createRequest: (NameDialog & { nonce: number }) | null;
   selectedPath: string | null;
   canWrite: boolean;
   onSelect(path: string): void;
@@ -64,7 +67,7 @@ interface Props {
   onDeleted(path: string): void;
 }
 
-type NameDialog = { kind: 'file' | 'folder'; dir: string };
+export type NameDialog = { kind: 'file' | 'folder'; dir: string };
 
 const DRAG_TYPE = 'application/x-ka-path';
 
@@ -80,6 +83,8 @@ function NodeIcon({ node, open }: { node: TreeNode; open: boolean }) {
 
 export function Explorer({
   workspaceId,
+  branch,
+  createRequest,
   selectedPath,
   canWrite,
   onSelect,
@@ -89,8 +94,8 @@ export function Explorer({
   const t = useTranslations();
   const queryClient = useQueryClient();
   const treeQuery = useQuery({
-    queryKey: ['tree', workspaceId],
-    queryFn: () => api.tree(workspaceId),
+    queryKey: ['tree', workspaceId, branch],
+    queryFn: () => api.tree(workspaceId, branch),
   });
   const nodes = useMemo(() => buildTree(treeQuery.data?.entries ?? []), [treeQuery.data]);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['docs']));
@@ -105,7 +110,15 @@ export function Explorer({
     setExpanded((prev) => new Set([...prev, ...ancestorDirs(selectedPath)]));
   }, [selectedPath]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['tree', workspaceId] });
+  useEffect(() => {
+    if (createRequest) setNameDialog({ kind: createRequest.kind, dir: createRequest.dir });
+  }, [createRequest]);
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['history', workspaceId, branch] });
+    void queryClient.invalidateQueries({ queryKey: ['branches', workspaceId] });
+    return queryClient.invalidateQueries({ queryKey: ['tree', workspaceId, branch] });
+  };
   const onError = (error: Error) => {
     if (error instanceof ApiError && error.isConflict) {
       toast.warning(t('explorer.changedOnServer', { path: String(error.body.path ?? '') }));
@@ -116,19 +129,29 @@ export function Explorer({
   };
 
   const createEntry = useMutation({
-    mutationFn: async ({ kind, dir, name }: NameDialog & { name: string }) => {
+    mutationFn: async ({
+      kind,
+      dir,
+      name,
+      template,
+    }: NameDialog & { name: string; template: TemplateId }) => {
       const path = joinPath(dir, name);
       if (kind === 'folder') {
         // Git tidak menyimpan folder kosong: folder baru = _category_.json Docusaurus.
         const content = `${JSON.stringify({ label: name }, null, 2)}\n`;
-        await api.writeFile(workspaceId, `${path}/_category_.json`, { content, baseSha: null });
+        await api.writeFile(workspaceId, `${path}/_category_.json`, {
+          content,
+          baseSha: null,
+          branch,
+        });
         return { kind, path };
       }
       const fileName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.md`;
       const filePath = joinPath(dir, fileName);
       await api.writeFile(workspaceId, filePath, {
-        content: isDocument(filePath) ? newDocumentContent(fileName) : '',
+        content: isDocument(filePath) ? templateContent(template, fileName) : '',
         baseSha: null,
+        branch,
       });
       return { kind, path: filePath };
     },
@@ -142,7 +165,8 @@ export function Explorer({
   });
 
   const move = useMutation({
-    mutationFn: ({ from, to }: { from: string; to: string }) => api.move(workspaceId, from, to),
+    mutationFn: ({ from, to }: { from: string; to: string }) =>
+      api.move(workspaceId, from, to, branch),
     onSuccess: async (_r, { from, to }) => {
       setRenaming(null);
       await refresh();
@@ -154,14 +178,14 @@ export function Explorer({
   const copy = useMutation({
     mutationFn: (node: TreeNode) => {
       const name = node.name.replace(/(\.[^.]+)?$/, (ext) => `-salinan${ext}`);
-      return api.copy(workspaceId, node.path, joinPath(dirname(node.path), name));
+      return api.copy(workspaceId, node.path, joinPath(dirname(node.path), name), branch);
     },
     onSuccess: () => refresh(),
     onError,
   });
 
   const remove = useMutation({
-    mutationFn: (node: TreeNode) => api.deleteEntry(workspaceId, node.path, node.sha),
+    mutationFn: (node: TreeNode) => api.deleteEntry(workspaceId, node.path, node.sha, branch),
     onSuccess: async (_r, node) => {
       setToDelete(null);
       await refresh();
@@ -405,9 +429,10 @@ export function Explorer({
                 dir: nameDialog.dir || t('explorer.root'),
               })}
               placeholder={nameDialog.kind === 'file' ? 'catatan.md' : 'panduan'}
+              withTemplate={nameDialog.kind === 'file'}
               pending={createEntry.isPending}
               onCancel={() => setNameDialog(null)}
-              onSubmit={(name) => createEntry.mutate({ ...nameDialog, name })}
+              onSubmit={(name, template) => createEntry.mutate({ ...nameDialog, name, template })}
             />
           ) : null}
         </DialogContent>
@@ -423,6 +448,7 @@ export function Explorer({
               toDelete?.type === 'dir'
                 ? 'explorer.confirmDeleteFolder'
                 : 'explorer.confirmDeleteFile',
+              { branch },
             )}
           </DialogDescription>
           <DialogFooter>
@@ -444,24 +470,27 @@ export function Explorer({
 function NameForm({
   title,
   placeholder,
+  withTemplate,
   pending,
   onCancel,
   onSubmit,
 }: {
   title: string;
   placeholder: string;
+  withTemplate: boolean;
   pending: boolean;
   onCancel(): void;
-  onSubmit(name: string): void;
+  onSubmit(name: string, template: TemplateId): void;
 }) {
   const t = useTranslations();
   const [value, setValue] = useState('');
+  const [template, setTemplate] = useState<TemplateId>('blank');
   const [touched, setTouched] = useState(false);
   const problem = validateName(value);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    if (!problem) onSubmit(value.trim());
+    if (!problem) onSubmit(value.trim(), template);
   };
   return (
     <form onSubmit={submit}>
@@ -479,6 +508,35 @@ function NameForm({
         <p role="alert" className="mt-1.5 text-xs text-danger">
           {t(`explorer.invalid.${problem}`)}
         </p>
+      ) : null}
+      {withTemplate ? (
+        <fieldset className="mt-4">
+          <legend className="mb-2 text-xs font-medium text-muted-foreground">
+            {t('templates.label')}
+          </legend>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            {TEMPLATE_IDS.map((id) => (
+              <label
+                key={id}
+                className={cn(
+                  'flex cursor-pointer flex-col rounded-md border border-border px-2.5 py-2 text-xs hover:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-accent',
+                  template === id && 'border-accent bg-accent-subtle',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="template"
+                  value={id}
+                  checked={template === id}
+                  onChange={() => setTemplate(id)}
+                  className="sr-only"
+                />
+                <span className="font-medium text-foreground">{t(`templates.${id}.name`)}</span>
+                <span className="text-muted-foreground">{t(`templates.${id}.hint`)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       ) : null}
       <DialogFooter>
         <Button onClick={onCancel}>{t('common.cancel')}</Button>

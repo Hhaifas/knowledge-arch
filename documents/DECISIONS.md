@@ -346,3 +346,87 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
 - Keputusan: Playwright menyalakan tiga server: API (hapus `e2e/.data` → `pnpm seed` dengan `SEED_WORKSPACE_ID` tetap → dev), studio (boleh dipakai ulang bila sudah jalan), dan reader dev dengan `WORKSPACE_PATH` = worktree workspace e2e (menunggu worktree muncul). Locale browser `id-ID`. Skrip reset menolak menghapus folder selain `e2e/.data`.
 - Alasan: Path worktree harus diketahui saat config dimuat; data e2e terisolasi dari data dev.
 - Konsekuensi: `pnpm test:e2e` butuh port 3001/3002/4000 bebas (kecuali studio) dan memori untuk tiga server dev + Chromium (berjalan di mesin dev, sekitar 1,6 menit).
+
+## D-032: Round-trip editor visual: proteksi, cek kesetaraan, dan penggabungan per blok
+
+- Status: Diterima
+- Tanggal: 2026-10-30
+- Konteks: MDXEditor menormalisasi seluruh dokumen saat ekspor (penanda daftar, emphasis, setext, escape, entitas) dan tidak mengenal sebagian sintaks Docusaurus (math, footnote, HTML mentah, import/export, ekspresi MDX). Menyimpan ekspornya apa adanya melanggar aturan editor (perubahan diam-diam, noise diff). Uji fixture juga menemukan perilaku bawaan yang mengubah isi: nomor awal daftar hilang (`5.` → `1.`), hard break menjadi soft break, daftar bertetangga dilebur Lexical, autolink Lexical mengubah URL polos, escape `\$` hilang.
+- Keputusan (`@knowledge-arch/mdx-kit/roundtrip`, `apps/studio/src/lib/visual-session.ts`):
+  - **Proteksi.** Sebelum dimuat ke visual, konstruksi source-only diganti placeholder directive `:kaRaw{#rN}` (inline) / `::kaRaw{#rN}` (blok) dan teks aslinya disimpan: `inlineMath`/`math`, footnote (referensi dan definisi), definisi/referensi tautan, HTML mentah, `mdxjsEsm`, ekspresi MDX (termasuk komentar), JSX di luar allowlist, directive selain admonition, admonition sintaks lama (`:::warning Judul`), daftar yang tepat mengikuti daftar lain, dan URL polos (autolink literal GFM). Di visual tampil sebagai chip read-only (math dirender KaTeX). Dokumen yang sudah memuat teks `kaRaw` tidak dibuka di visual.
+  - **Cek kesetaraan.** Ekspor pertama editor atas dokumen yang belum diedit (event `onChange` dengan `initialMarkdownNormalize`) dibandingkan dengan dokumen asli: jumlah blok tingkat atas sama dan setiap pasangan setara secara mdast (posisi, `spread`, `data` selain label directive, CRLF, spasi di sekitar baris baru, serta `**_x_**` ≈ `***x***` diabaikan). Bila tidak setara, file dibuka di mode Source dengan peringatan (baris pertama yang berbeda) dan tombol "Coba Visual lagi".
+  - **Penggabungan.** Setelah edit, blok ekspor editor dicocokkan dengan blok baseline (LCS teks). Blok yang tidak berubah memakai byte asli; hanya blok yang berubah memakai teks editor. Pemisah asli (baris kosong ekstra) dipertahankan di sisi blok yang tidak berubah, line ending dominan (CRLF) dan ketiadaan newline akhir dipertahankan. Jaring pengaman: bila hasil gabungan tidak setara secara struktur dengan ekspor editor (mis. dua daftar melebur), ekspor editor dipakai utuh (diff lebih besar, isi benar).
+  - **Normalisasi yang disepakati** (hanya pada blok yang benar-benar diedit): penanda daftar `*`, emphasis `*`/`**`, heading ATX, hard break `\`, daftar menjadi rapat (tight), tabel diratakan, entitas HTML menjadi karakter.
+  - Buka visual tanpa edit tidak pernah memicu perubahan: ekspor yang tidak berbeda dari baseline menghasilkan dokumen asli (status tetap bersih).
+  - Fixture suite: 35 fixture + 18 dokumen workspace contoh dijalankan lewat MDXEditor sungguhan (jsdom) dengan konfigurasi studio yang sama (`visual-roundtrip.test.tsx`): setara saat dibuka, tanpa perubahan bila tidak diedit, edit di akhir dan di tengah hanya menyentuh satu blok. Daftar file yang diharapkan source-only (`EXPECTED_SOURCE_ONLY`) saat ini kosong. E2E memverifikasi alur yang sama di Chromium.
+- Alasan: File Git tetap sumber kebenaran; editor visual hanya mengusulkan perubahan per blok. Lebih sederhana dan lebih aman daripada membuat node Lexical untuk setiap sintaks Docusaurus.
+- Konsekuensi: Mengedit satu karakter di dalam daftar atau tabel menulis ulang seluruh blok itu dengan gaya editor. Konstruksi yang dilindungi hanya bisa diedit di Source. Jebakan yang ditemukan e2e: `getMarkdown()` saat mount (StrictMode) masih berupa teks masukan, sehingga baseline harus diambil dari event normalisasi awal (jsdom menyamarkan masalah ini).
+
+## D-033: Integrasi editor visual dan mode Diff di studio
+
+- Status: Diterima
+- Tanggal: 2026-10-30
+- Konteks: Implementasi Fase 3b di atas D-005 dan D-030.
+- Keputusan:
+  - `@mdxeditor/editor` 4.3 dimuat malas (`next/dynamic`, `ssr: false`) hanya saat mode Visual. Plugin: heading, daftar, kutipan, hr, tautan (autolink dimatikan), gambar (URL saja; upload di Fase 4), tabel, frontmatter, code block (CodeMirror; descriptor cadangan untuk bahasa/meta apa pun), directive (admonition Docusaurus lengkap dengan judul `[label]`, plus placeholder D-032), JSX (hanya `.mdx`, komponen allowlist mdx-kit; editor atribut sendiri yang mempertahankan atribut boolean dan ekspresi), markdown shortcut, toolbar.
+  - `fidelityPlugin` memperbaiki perilaku bawaan yang mengubah isi: nomor awal daftar, hard break, escape `$`, dan memaksa satu ekspor sinkron saat inisialisasi. `lexical` dan `@lexical/list` dipin ke versi yang sama dengan MDXEditor (harus satu instance).
+  - Mermaid: blok ` ```mermaid ` di visual = CodeMirror di kiri + SVG live di kanan, error sintaks ditampilkan; paket `mermaid` dimuat malas saat diagram pertama dirender, render diserialkan, `securityLevel: 'strict'`. Diagram yang sama dirender di iframe preview (mengganti blok kode). Di visual, SVG dirender di origin studio: input hanya kode diagram dokumen sendiri dan mermaid strict menyanitasi label; MDX tetap hanya dievaluasi di iframe (D-029).
+  - Mode editor: Visual / Source / Split / Diff (preferensi di `localStorage`). Diff = `@codemirror/merge` berdampingan, versi tersimpan ↔ isi saat ini, read-only. Editor visual dibuat ulang bila isi berubah dari luar (muat versi server, buang draf).
+  - Ctrl/Cmd+S berlaku di seluruh halaman editor (fokus di toolbar, mode Diff); editor yang sudah menangani pintasan memanggil `preventDefault`. `useDocument.save` menolak simpan bersamaan (dua PUT dengan `baseSha` sama akan saling konflik).
+  - Gaya tipografi dokumen dipindah ke `src/styles/prose.css` dan dipakai bersama preview dan editor visual; variabel tema MDXEditor dipetakan ke design tokens (terang/gelap).
+- Alasan: Bundle awal studio tetap kecil; perilaku editor visual dapat diuji dengan konfigurasi yang sama di test.
+- Konsekuensi: Undo history hilang saat berganti mode (editor dibuat ulang). Label UI bawaan MDXEditor masih berbahasa Inggris (terjemahan lengkap di Fase 6). Kompilasi dev pertama halaman workspace bisa > 15 detik di mesin dev; e2e memberi batas 90 detik untuk kunjungan pertama.
+
+## D-034: Hasil spike Yjs (melengkapi D-011)
+
+- Status: Diterima
+- Tanggal: 2026-10-30
+- Konteks: PLAN Fase 3b meminta spike untuk memastikan desain editor kompatibel dengan D-011 (`Y.Text` + visual read-only saat kolaborasi).
+- Keputusan / temuan (`apps/studio/src/lib/collab.ts`, `collab-spike.test.ts`):
+  - `y-codemirror.next` mengikat `Y.Text` ke CodeMirror 6 tanpa perubahan pada editor source; edit dari replika lain masuk ke editor dan sebaliknya.
+  - Perubahan yang datang sebagai teks utuh (hasil `mergeVisualEdit`) diterapkan sebagai satu hapus + satu sisip di rentang yang berbeda saja (`applyTextUpdate`). Karena penggabungan D-032 hanya menyentuh blok yang diedit, edit visual dan edit source bersamaan di blok lain bertahan setelah sinkronisasi.
+  - Bahaya yang terkonfirmasi: teks utuh yang dihitung dari versi basi (edit pengguna lain sudah tiba) menimpa edit itu. Karena itu D-011 tetap: selama sesi kolaborasi editor visual read-only (`readOnly` sudah didukung dan dites) dan dibuat ulang dari `Y.Text` saat teks berubah.
+- Alasan: Teks source tetap satu-satunya dokumen bersama; tidak perlu binding Yjs untuk Lexical.
+- Konsekuensi: Fase 5 dapat memakai `y-codemirror.next` + `applyTextUpdate`. Bila nanti visual ingin bisa diedit saat kolaborasi, sesi visual harus menggabungkan ulang terhadap `Y.Text` terbaru sebelum menerapkan delta.
+
+## D-035: Riwayat, branch, dan publish di atas repo bare
+
+- Status: Diterima
+- Tanggal: 2026-10-30
+- Konteks: PLAN Fase 4 (riwayat per file, diff, restore, blame, branch + Publish). Repo workspace bare dan ditulis lewat plumbing (D-010, D-021), jadi tidak ada `git merge`/`checkout`.
+- Keputusan:
+  - Endpoint (SPEC 7): `GET /history?ref=&path=&limit=&skip=` (file: `--follow`, setiap entri membawa path file pada commit itu), `GET /diff?from=&to=&path=` (daftar file berubah, dua titik), `GET /blame?ref=&path=` (rentang baris per commit), `POST /files:restore` (`from`, `sourcePath?`, `baseSha`), `GET/POST /branches`, `DELETE /branches/:name?expected=`, `POST /branches/:name/publish`. Nama branch berisi `/` dikirim sebagai `%2F`. Baca = Viewer; tulis, branch, dan publish = Editor ke atas (Editor sudah bisa menulis `main` langsung, jadi publish tidak memberi hak baru).
+  - Diff isi per file tidak dihitung server: studio membaca file pada dua commit (`GET /files?ref=<sha>`) dan menampilkan diff berdampingan dengan `@codemirror/merge` (komponen yang sama dengan mode Diff).
+  - Restore = commit baru yang menunjuk blob lama (`putBlob`, byte identik), dengan `baseSha` seperti simpan biasa. Riwayat tidak pernah ditulis ulang. File yang sudah dihapus atau di-rename bisa dipulihkan lewat `sourcePath`.
+  - Publish = commit merge dua parent (`main`, branch) dari `git merge-tree --write-tree` (git ≥ 2.38, tanpa worktree), lalu `update-ref` compare-and-swap pada `main`, sinkron worktree reader, dan `BuildQueue.request` (build reader produksi hanya dari `main`). Klien wajib mengirim `expected` = head branch yang sudah ditinjau. Commit baru di branch sejak itu → 409 `conflict`. Konflik merge → 409 `merge_conflict` + daftar path, dan main tidak berubah. Tidak ada resolusi konflik di UI pada fase ini: pengguna menyamakan bagian yang bentrok di branch (mis. memulihkan versi main lewat Riwayat), lalu publish lagi. Opsi `deleteBranch` (default di UI: ya).
+  - Membuat branch menolak nama yang sudah ada atau bentrok prefiks (`a` vs `a/b`). Menghapus `main` ditolak, dan hapus branch wajib `expected`.
+  - Audit log: `file.restore`, `branch.create`, `branch.delete`, `branch.publish`, `asset.upload`.
+- Alasan: Tetap di model plumbing + compare-and-swap yang sudah dites; tidak ada state checkout bersama, dan tidak ada yang tertimpa diam-diam (publish selalu persis versi yang ditinjau).
+- Konsekuensi: Butuh git ≥ 2.38 (dipakai `merge-tree --write-tree`; mesin dev 2.38.1). `--follow` hanya untuk file, bukan folder. Status branch (ahead/behind) dihitung per permintaan dengan beberapa proses git per branch, cukup untuk puluhan branch (SPEC 1). Studio menyimpan branch aktif di URL (`?branch=`), dan draf lokal disimpan per branch. Temuan saat e2e Fase 4: build produksi reader dalam mode Docusaurus Faster (rspack) gagal dengan `require.resolveWeak is not a function` di registry hasil generate, juga untuk workspace contoh tanpa perubahan Fase 4; mode webpack (`DOCUSAURUS_FASTER=false`) berhasil. Publish tetap memicu build, tetapi dengan default Faster build itu gagal sampai masalah ini diselidiki (lihat D-025).
+
+## D-036: Unggah aset gambar
+
+- Status: Diterima
+- Tanggal: 2026-10-30
+- Konteks: SPEC 5.4 no. 6 dan SPEC 8 (batasi ukuran dan tipe upload).
+- Keputusan:
+  - `POST /workspaces/:id/assets` (multipart: `file`, `dir`, `branch`). Tipe ditentukan dari magic bytes, bukan nama atau `Content-Type`: PNG, JPEG, GIF, WebP, AVIF. **SVG ditolak** karena bisa memuat skrip dan disajikan langsung oleh situs reader. Batas `ASSET_MAX_BYTES` (default 5 MB), dengan body limit tersendiri untuk route ini (route JSON lain tetap 4 MB).
+  - Nama file dibersihkan (ASCII huruf kecil, `-`/`_`, ekstensi mengikuti tipe hasil deteksi) dan dibuat unik di folder tujuan di dalam kunci tulis (`nama-1.png`, dst.); aset tidak pernah menimpa file. Satu unggahan = satu commit di branch aktif.
+  - Studio menyimpan ke `<folder dokumen>/assets/` dan menyisipkan tautan relatif (`./assets/x.png`) yang dipahami Docusaurus. Masuk lewat paste/drop di editor source, slash menu "Gambar", serta paste/drop/dialog gambar MDXEditor (`imageUploadHandler`). Dokumen sendiri baru tersimpan saat pengguna menekan Simpan.
+  - Pratinjau gambar relatif di editor visual memakai `GET /workspaces/:id/raw/*path?ref=` (hanya tipe gambar yang lolos sniffing, `nosniff`, `CSP: default-src 'none'; sandbox`). Preview iframe (origin terpisah, D-029) belum menampilkan gambar relatif.
+- Alasan: Unggahan adalah input tak tepercaya yang akhirnya disajikan sebagai file statis; validasi isi + allowlist tipe adalah batas paling sederhana yang aman.
+- Konsekuensi: Gambar yang sudah diunggah tetap ada walau tautannya tidak jadi disimpan (bisa dihapus lewat explorer). Bila SVG dibutuhkan nanti, harus lewat sanitasi atau disajikan dari origin terpisah.
+
+## D-037: Alat penulis studio (frontmatter, command palette, slash menu, template)
+
+- Status: Diterima
+- Tanggal: 2026-10-30
+- Konteks: PLAN Fase 4, alat penulis (SPEC 5.4 no. 2, 4, 5, 7). Aturan editor: tidak ada perubahan diam-diam.
+- Keputusan:
+  - **Frontmatter editor** di tab "Properti" panel kanan: `title`, `description`, `sidebar_position`, `tags`, `slug`, divalidasi skema Zod. Penulisan memakai parser `yaml` (CST dengan offset) dan hanya mengganti teks nilai field yang diubah; kunci lain, komentar, urutan, dan gaya kutip tetap. Nilai sama → dokumen identik. Daftar blok tetap blok, nilai baru dikutip bila perlu (termasuk boolean YAML 1.1 `yes/no/on/off`). Field ditulis saat input selesai (blur/Enter), tidak per ketikan. YAML rusak → form nonaktif dengan petunjuk ke mode Source. Perubahan dari Source langsung tampil di form.
+  - **Command palette** (Ctrl/Cmd+K, `cmdk` lewat komponen `Command*` di `packages/ui`): buka file, file/folder/branch baru, publish, riwayat, mode editor, tema, panel, build.
+  - **Slash menu** dengan satu daftar perintah (`lib/slash-commands.ts`): heading, admonition (note/tip/warning), Tabs (`.mdx`), code block, tabel, gambar (unggah), Mermaid, math (hanya source, D-032), kutipan. Di source: autocomplete CodeMirror saat `/` di awal baris (snippet dengan posisi kursor). Di visual: `LexicalTypeaheadMenuPlugin` (`@lexical/react` dipin ke versi Lexical MDXEditor) yang menyisipkan markdown lewat `insertMarkdown$`, sehingga hasilnya melewati importer yang sama dengan file. Test memastikan setiap snippet dan setiap template bisa dikompilasi dan dibuka di visual tanpa perubahan.
+  - **Template file baru**: kosong, tutorial, referensi API, changelog, ADR (Markdown + admonition, aman untuk `.md` dan `.mdx`), dipilih di dialog file baru.
+  - Panel kanan menjadi tab: Outline, Properti, Riwayat. Membuka versi dari Riwayat menampilkan diff versi itu ↔ versi tersimpan dengan tombol "Pulihkan versi ini" (konfirmasi), dan Blame menampilkan commit/author per baris.
+- Alasan: Satu sumber untuk isi sisipan di kedua editor; perubahan dari form setara dengan edit manual di Source (diff minimal).
+- Konsekuensi: Field frontmatter lain hanya bisa diedit di Source. Label UI bawaan MDXEditor (toolbar, dialog gambar) masih berbahasa Inggris (Fase 6).

@@ -16,6 +16,8 @@ export const ignores = [
   '**/playwright-report/**',
   '**/next-env.d.ts',
   'data/**',
+  // Data e2e (workspace + hasil build reader), dibuat ulang setiap pnpm test:e2e.
+  'e2e/.data/**',
 ];
 
 export default tseslint.config(

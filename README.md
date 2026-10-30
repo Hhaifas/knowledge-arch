@@ -8,13 +8,13 @@ Platform dokumentasi Markdown/MDX berbasis Git.
 
 Spesifikasi: [`documents/SPEC.md`](documents/SPEC.md) · Rencana: [`documents/PLAN.md`](documents/PLAN.md) · Keputusan: [`documents/DECISIONS.md`](documents/DECISIONS.md)
 
-> Status: **Fase 3a (studio inti + editor source)**. Editor visual menyusul di Fase 3b.
+> Status: **Fase 4 (riwayat, branch + publish, alat penulis)**. Kolaborasi realtime menyusul di Fase 5.
 
 ## Prasyarat
 
 - Node.js ≥ 22.22.1 (dikembangkan dengan Node 24)
 - pnpm 12 (versi dipin lewat `packageManager` di `package.json`)
-- Git
+- Git ≥ 2.38 (publish branch memakai `git merge-tree --write-tree`)
 
 ## Mulai
 

@@ -5,7 +5,7 @@ import { clientIp, requireUser, requireWorkspace } from '../http/middleware.ts';
 import { WorkspaceIdParam, errorResponses } from './schemas.ts';
 import { validationHook } from './validation.ts';
 
-const BuildStatusSchema = z
+export const BuildStatusSchema = z
   .object({
     workspaceId: z.string(),
     state: z.enum(['idle', 'queued', 'building', 'success', 'failed']),

@@ -62,8 +62,8 @@
     "newFolderIn": "Folder baru di {dir}",
     "root": "root",
     "confirmDeleteTitle": "Hapus {name}?",
-    "confirmDeleteFile": "File akan dihapus dari branch main (tetap ada di riwayat Git).",
-    "confirmDeleteFolder": "Folder beserta seluruh isinya akan dihapus dari branch main (tetap ada di riwayat Git).",
+    "confirmDeleteFile": "File akan dihapus dari branch {branch} (tetap ada di riwayat Git).",
+    "confirmDeleteFolder": "Folder beserta seluruh isinya akan dihapus dari branch {branch} (tetap ada di riwayat Git).",
     "empty": "Workspace masih kosong.",
     "dropHere": "Lepas untuk memindah ke {dir}",
     "invalid": {
@@ -79,7 +79,9 @@
     "notEditable": "File ini tidak bisa diedit di Studio (bukan teks).",
     "mode": {
       "source": "Source",
-      "split": "Split"
+      "split": "Split",
+      "visual": "Visual",
+      "diff": "Diff"
     },
     "status": {
       "clean": "Tersimpan",
@@ -95,7 +97,12 @@
     "draftStale": "Ada draf lokal, tetapi file sudah berubah di server sejak draf dibuat.",
     "restoreDraft": "Pulihkan draf",
     "discardDraft": "Buang draf",
-    "unsavedLeave": "Ada perubahan yang belum disimpan."
+    "unsavedLeave": "Ada perubahan yang belum disimpan.",
+    "visualFallback": "File ini memuat sintaks yang tidak bisa dibuka aman di mode Visual (baris {line}). Dibuka di mode Source agar isinya tidak berubah.",
+    "visualRetry": "Coba Visual lagi",
+    "diffEmpty": "Tidak ada perubahan dibanding versi tersimpan.",
+    "diffSaved": "Versi tersimpan",
+    "diffCurrent": "Versi saat ini"
   },
   "conflict": {
     "title": "File sudah berubah",
@@ -110,6 +117,198 @@
   },
   "preview": {
     "title": "Preview",
-    "error": "Dokumen belum bisa dirender"
+    "error": "Dokumen belum bisa dirender",
+    "mermaidError": "Diagram Mermaid tidak valid"
+  },
+  "visual": {
+    "raw": {
+      "hint": "{label}: hanya bisa diedit di mode Source",
+      "math": "Math",
+      "footnote": "Footnote",
+      "reference": "Referensi",
+      "html": "HTML",
+      "esm": "import/export",
+      "expression": "Ekspresi MDX",
+      "jsx": "Komponen JSX",
+      "other": "Sintaks lain",
+      "list": "Daftar lanjutan",
+      "directive": "Directive",
+      "legacy": "Admonition sintaks lama",
+      "url": "URL"
+    },
+    "admonition": {
+      "type": "Jenis admonition",
+      "title": "Judul",
+      "titlePlaceholder": "Judul (opsional)",
+      "formattedTitle": "Judul berformat: edit di mode Source"
+    },
+    "mermaid": {
+      "code": "Kode Mermaid",
+      "error": "Sintaks Mermaid salah",
+      "insert": "Sisipkan diagram Mermaid"
+    }
+  },
+  "side": {
+    "title": "Panel samping",
+    "outline": "Outline",
+    "properties": "Properti",
+    "history": "Riwayat"
+  },
+  "palette": {
+    "title": "Command palette",
+    "placeholder": "Cari file atau perintah…",
+    "empty": "Tidak ada hasil.",
+    "actions": "Aksi",
+    "newFile": "File baru…",
+    "newFolder": "Folder baru…",
+    "newBranch": "Branch baru…",
+    "publish": "Publish {branch} ke main…",
+    "history": "Riwayat file ini",
+    "toggleTheme": "Ganti tema terang/gelap",
+    "toggleExplorer": "Tampilkan/sembunyikan explorer",
+    "togglePanel": "Tampilkan/sembunyikan panel samping",
+    "build": "Build reader",
+    "modes": "Mode editor",
+    "mode": "Mode {mode}",
+    "branches": "Ganti branch",
+    "current": "(saat ini)",
+    "files": "File"
+  },
+  "branches": {
+    "title": "Branch",
+    "switch": "Ganti branch",
+    "aheadBehind": "+{ahead} / −{behind}",
+    "create": "Branch baru…",
+    "createTitle": "Buat branch draf",
+    "createBody": "Branch dibuat dari {from}. Perubahan di branch tidak tampil di reader sampai dipublish ke main.",
+    "name": "Nama branch",
+    "invalidName": "Gunakan huruf, angka, -, _, . atau / (tanpa spasi, tidak diawali titik atau -).",
+    "createSubmit": "Buat branch",
+    "created": "Branch {name} dibuat",
+    "exists": "Nama branch sudah dipakai atau bentrok dengan branch lain.",
+    "publish": "Publish",
+    "delete": "Hapus branch",
+    "deleteTitle": "Hapus branch {name}?",
+    "deleteBody": "Branch ini tidak punya perubahan yang belum dipublish.",
+    "deleteUnpublished": "{count, plural, one {# commit} other {# commit}} di branch ini belum dipublish dan akan hilang dari daftar branch.",
+    "deleted": "Branch {name} dihapus",
+    "changedSinceLoaded": "Branch berubah sejak dimuat. Daftar branch diperbarui; coba lagi.",
+    "cancel": "Batal",
+    "failed": "Gagal: {message}"
+  },
+  "publish": {
+    "title": "Publish {branch} ke main",
+    "summary": "{ahead, plural, one {# commit} other {# commit}}, {files, plural, one {# file} other {# file}} berubah. {behind, plural, =0 {} other {main punya # commit baru sejak branch dibuat; keduanya akan digabung.}}",
+    "loading": "Memuat…",
+    "unsaved": "File yang terbuka punya perubahan yang belum disimpan. Simpan dulu agar ikut dipublish.",
+    "conflictTitle": "Tidak bisa dipublish: main dan branch mengubah bagian yang sama dari file berikut.",
+    "conflictHint": "Samakan bagian yang bentrok di branch ini (mis. pulihkan versi main lewat Riwayat, lalu ulangi edit Anda), kemudian publish lagi.",
+    "nothing": "Tidak ada perubahan untuk dipublish.",
+    "files": "File yang berubah",
+    "status": {
+      "added": "baru",
+      "deleted": "dihapus",
+      "modified": "diubah",
+      "renamed": "dipindah",
+      "copied": "disalin",
+      "type": "tipe berubah"
+    },
+    "deleteBranch": "Hapus branch setelah publish",
+    "cancel": "Batal",
+    "submit": "Publish ke main",
+    "done": "Dipublish ke main ({count, plural, one {# file} other {# file}}). Build reader dimulai.",
+    "branchMoved": "Ada commit baru di branch sejak ditinjau. Tinjau ulang perubahannya lalu publish lagi.",
+    "failed": "Publish gagal: {message}",
+    "binary": "File biner: tidak ditampilkan.",
+    "before": "main (saat bercabang)",
+    "after": "{branch}"
+  },
+  "history": {
+    "title": "Riwayat file",
+    "noFile": "Pilih file untuk melihat riwayatnya.",
+    "count": "{count, plural, =0 {Belum ada riwayat} one {# versi} other {# versi}}{more, select, yes {+} other {}}",
+    "blame": "Blame",
+    "blameTitle": "Blame: siapa terakhir mengubah tiap baris ({branch})",
+    "loading": "Memuat…",
+    "latest": "terbaru",
+    "renamedFrom": "saat itu bernama {path}",
+    "loadMore": "Muat lebih banyak",
+    "restore": "Pulihkan versi ini",
+    "restored": "Versi {sha} dipulihkan sebagai commit baru",
+    "restoreConflict": "File sudah berubah di server. Muat ulang lalu coba lagi.",
+    "restoreFailed": "Gagal memulihkan: {message}",
+    "close": "Tutup",
+    "binary": "File biner: tidak ditampilkan.",
+    "versionLabel": "Versi {sha}",
+    "currentLabel": "Versi tersimpan saat ini",
+    "confirmTitle": "Pulihkan versi ini?",
+    "confirmBody": "Isi file dikembalikan ke versi {sha} ({when}) sebagai commit baru di {branch}. Riwayat tidak dihapus, jadi langkah ini bisa dibatalkan dengan memulihkan versi lain.",
+    "confirmDirty": "Perubahan yang belum disimpan di editor akan dibuang.",
+    "cancel": "Batal"
+  },
+  "frontmatter": {
+    "title": "Frontmatter",
+    "none": "Dokumen belum punya frontmatter. Mengisi field akan membuatnya.",
+    "invalidYaml": "Frontmatter YAML tidak valid. Perbaiki di mode Source; form akan aktif lagi setelahnya.",
+    "otherKeys": "Kunci lain tetap dipertahankan: {keys}",
+    "notDocument": "Properti hanya tersedia untuk dokumen .md dan .mdx.",
+    "tagsPlaceholder": "tag-a, tag-b",
+    "fields": {
+      "title": "Judul",
+      "description": "Deskripsi",
+      "sidebar_position": "Urutan di sidebar",
+      "tags": "Tag",
+      "slug": "Slug URL"
+    },
+    "errors": {
+      "required": "Wajib diisi (atau kosongkan field untuk menghapusnya).",
+      "tooLong": "Terlalu panjang.",
+      "number": "Harus berupa angka.",
+      "slug": "Slug tidak boleh berisi spasi, ? atau #.",
+      "invalid": "Nilai tidak valid."
+    }
+  },
+  "slash": {
+    "title": "Sisipkan",
+    "heading": "Heading",
+    "note": "Catatan (admonition)",
+    "tip": "Tips (admonition)",
+    "warning": "Peringatan (admonition)",
+    "tabs": "Tabs",
+    "code": "Code block",
+    "table": "Tabel",
+    "image": "Gambar (unggah)",
+    "mermaid": "Diagram Mermaid",
+    "math": "Math (KaTeX)",
+    "quote": "Kutipan"
+  },
+  "assets": {
+    "uploading": "Mengunggah {name}…",
+    "uploaded": "Gambar disimpan di {path}",
+    "tooLarge": "Gambar terlalu besar.",
+    "unsupported": "Tipe file tidak didukung. Gunakan PNG, JPG, GIF, WebP, atau AVIF."
+  },
+  "templates": {
+    "label": "Template",
+    "blank": {
+      "name": "Kosong",
+      "hint": "Judul saja"
+    },
+    "tutorial": {
+      "name": "Tutorial",
+      "hint": "Langkah demi langkah"
+    },
+    "api": {
+      "name": "Referensi API",
+      "hint": "Endpoint, parameter, respons"
+    },
+    "changelog": {
+      "name": "Changelog",
+      "hint": "Perubahan per rilis"
+    },
+    "adr": {
+      "name": "ADR",
+      "hint": "Catatan keputusan"
+    }
   }
 }

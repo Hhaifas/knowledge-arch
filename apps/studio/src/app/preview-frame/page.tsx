@@ -5,7 +5,17 @@ import {
   renderPreview,
   type PreviewContent,
 } from '@knowledge-arch/mdx-kit/preview';
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import {
+  Component,
+  isValidElement,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
+import { useTranslations } from 'next-intl';
+import { MermaidDiagram } from '@/components/mermaid-diagram';
 import { isToPreview, type FromPreview } from '@/lib/preview-protocol';
 import './preview.css';
 
@@ -59,8 +69,36 @@ function scrollToLine(line: number) {
   else window.scrollTo({ top: 0 });
 }
 
+type Theme = 'light' | 'dark';
+
+/** Blok ```mermaid dirender sebagai diagram (sama seperti @docusaurus/theme-mermaid di reader). */
+function createPre(theme: Theme, errorLabel: string) {
+  return function Pre(props: ComponentProps<'pre'>) {
+    const child = props.children;
+    if (isValidElement<{ className?: string; children?: ReactNode }>(child)) {
+      const { className, children } = child.props;
+      if (className?.split(' ').includes('language-mermaid') && typeof children === 'string') {
+        const line = (props as Record<string, unknown>)['data-line'];
+        return (
+          <div data-line={typeof line === 'number' ? line : undefined}>
+            <MermaidDiagram code={children} theme={theme} delay={0} errorLabel={errorLabel} />
+          </div>
+        );
+      }
+    }
+    return <pre {...props} />;
+  };
+}
+
 export default function PreviewFrame() {
   const [content, setContent] = useState<{ Content: PreviewContent; version: number } | null>(null);
+  const [theme, setTheme] = useState<Theme>('light');
+  const t = useTranslations('preview');
+  const errorLabel = t('mermaidError');
+  const components = useMemo(
+    () => ({ ...previewComponents, pre: createPre(theme, errorLabel) }),
+    [theme, errorLabel],
+  );
 
   useEffect(() => {
     let version = 0;
@@ -73,6 +111,7 @@ export default function PreviewFrame() {
         return;
       }
       document.documentElement.classList.toggle('dark', message.theme === 'dark');
+      setTheme(message.theme);
       const current = ++version;
       try {
         const Content = await renderPreview(message.source, message.format);
@@ -98,7 +137,7 @@ export default function PreviewFrame() {
   return (
     <main className="ka-prose">
       <RenderBoundary resetKey={version} onError={(m) => reply({ type: 'rendered', error: m })}>
-        <Content components={previewComponents} />
+        <Content components={components} />
       </RenderBoundary>
     </main>
   );

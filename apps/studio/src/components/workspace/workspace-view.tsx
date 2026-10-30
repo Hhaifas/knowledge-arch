@@ -2,7 +2,16 @@
 
 import { Button, cn } from '@knowledge-arch/ui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ExternalLink, Hammer, Loader2, PanelLeft, PanelRight } from 'lucide-react';
+import {
+  ChevronLeft,
+  ExternalLink,
+  Hammer,
+  Loader2,
+  PanelLeft,
+  PanelRight,
+  Rocket,
+  Search,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -10,14 +19,29 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
 import { toast } from 'sonner';
 import { AppHeader } from '@/components/app-header';
-import { api } from '@/lib/api';
-import { isSameOrInside } from '@/lib/paths';
+import { DEFAULT_BRANCH, api } from '@/lib/api';
+import { branchFromQuery } from '@/lib/branches';
+import { dirname, isDocument, isSameOrInside } from '@/lib/paths';
 import { readerPathFor } from '@/lib/reader-url';
-import { Explorer } from './explorer';
-import { FileEditor, type EditorMode } from './file-editor';
+import { BranchMenu } from './branch-menu';
+import { CommandPalette, type PaletteActions } from './command-palette';
+import { Explorer, type NameDialog } from './explorer';
+import {
+  EDITOR_MODES,
+  FileEditor,
+  type EditorActions,
+  type EditorMode,
+  type Inspect,
+} from './file-editor';
+import { FrontmatterPanel } from './frontmatter-panel';
+import { HistoryPanel } from './history-panel';
 import { Outline } from './outline';
+import { PublishDialog } from './publish-dialog';
 
 const READER_URL = process.env.NEXT_PUBLIC_READER_URL ?? 'http://localhost:3001';
+
+const SIDE_TABS = ['outline', 'properties', 'history'] as const;
+type SideTab = (typeof SIDE_TABS)[number];
 
 function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   try {
@@ -25,6 +49,14 @@ function readStored<T extends string>(key: string, allowed: readonly T[], fallba
     return value && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
   } catch {
     return fallback;
+  }
+}
+
+function store(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // preferensi saja
   }
 }
 
@@ -56,7 +88,12 @@ function useBuild(workspaceId: string) {
       setWatching(false);
     }
   }, [watching, state, status.data?.error, t]);
-  return { start: () => request.mutate(), busy: request.isPending || watching };
+  return {
+    start: () => request.mutate(),
+    /** Pantau build yang sudah dipicu di server (mis. setelah publish). */
+    watch: () => setWatching(true),
+    busy: request.isPending || watching,
+  };
 }
 
 export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
@@ -65,6 +102,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const selectedPath = params.get('path');
+  const branch = branchFromQuery(params.get('branch'));
   const workspace = useQuery({
     queryKey: ['workspace', workspaceId],
     queryFn: () => api.getWorkspace(workspaceId),
@@ -72,33 +110,49 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const canWrite = workspace.data ? workspace.data.role !== 'viewer' : false;
   const [mode, setMode] = useState<EditorMode>('split');
   const [content, setContent] = useState('');
+  const [dirty, setDirty] = useState(false);
   const [explorerOpen, setExplorerOpen] = useState(true);
-  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [sideOpen, setSideOpen] = useState(true);
+  const [sideTab, setSideTab] = useState<SideTab>('outline');
+  const [inspect, setInspect] = useState<Inspect>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [newBranchOpen, setNewBranchOpen] = useState(false);
+  const [createRequest, setCreateRequest] = useState<(NameDialog & { nonce: number }) | null>(null);
   const explorerPanel = usePanelRef();
-  const outlinePanel = usePanelRef();
-  const jump = useRef<((line: number) => void) | null>(null);
+  const sidePanel = usePanelRef();
+  const editorActions = useRef<EditorActions | null>(null);
   const build = useBuild(workspaceId);
 
-  useEffect(
-    () => setMode(readStored<EditorMode>('ka:editor-mode', ['source', 'split'], 'split')),
-    [],
-  );
+  useEffect(() => {
+    setMode(readStored<EditorMode>('ka:editor-mode', EDITOR_MODES, 'split'));
+    setSideTab(readStored<SideTab>('ka:side-tab', SIDE_TABS, 'outline'));
+  }, []);
   const changeMode = (next: EditorMode) => {
     setMode(next);
-    try {
-      window.localStorage.setItem('ka:editor-mode', next);
-    } catch {
-      // preferensi saja
-    }
+    setInspect(null);
+    store('ka:editor-mode', next);
+  };
+  const changeSideTab = (next: SideTab) => {
+    setSideTab(next);
+    store('ka:side-tab', next);
   };
 
-  const select = useCallback(
-    (path: string | null) => {
-      const query = path ? `?path=${encodeURIComponent(path)}` : '';
-      router.replace(`${pathname}${query}`, { scroll: false });
+  const navigate = useCallback(
+    (next: { path?: string | null; branch?: string }) => {
+      const query = new URLSearchParams();
+      const nextBranch = next.branch ?? branch;
+      const nextPath = next.path === undefined ? selectedPath : next.path;
+      if (nextBranch !== DEFAULT_BRANCH) query.set('branch', nextBranch);
+      if (nextPath) query.set('path', nextPath);
+      const text = query.toString();
+      setInspect(null);
+      router.replace(`${pathname}${text ? `?${text}` : ''}`, { scroll: false });
     },
-    [router, pathname],
+    [router, pathname, branch, selectedPath],
   );
+  const select = useCallback((path: string | null) => navigate({ path }), [navigate]);
+  const switchBranch = useCallback((name: string) => navigate({ branch: name }), [navigate]);
 
   const onMoved = (from: string, to: string) => {
     if (selectedPath && isSameOrInside(selectedPath, from)) {
@@ -109,17 +163,57 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
     if (selectedPath && isSameOrInside(selectedPath, path)) select(null);
   };
 
-  const togglePanel = (
-    panel: typeof explorerPanel,
-    open: boolean,
-    setOpen: (v: boolean) => void,
-  ) => {
-    if (open) panel.current?.collapse();
-    else panel.current?.expand();
-    setOpen(!open);
+  const setPanel = (panel: typeof explorerPanel, open: boolean, setOpen: (v: boolean) => void) => {
+    if (open) panel.current?.expand();
+    else panel.current?.collapse();
+    setOpen(open);
+  };
+  const showSide = (tab: SideTab) => {
+    changeSideTab(tab);
+    setPanel(sidePanel, true, setSideOpen);
   };
 
-  const readerPath = selectedPath ? readerPathFor(selectedPath, content) : null;
+  const registerActions = useCallback((actions: EditorActions | null) => {
+    editorActions.current = actions;
+  }, []);
+
+  const newEntry = (kind: NameDialog['kind']) =>
+    setCreateRequest({
+      kind,
+      dir: selectedPath ? dirname(selectedPath) || 'docs' : 'docs',
+      nonce: Date.now(),
+    });
+
+  const paletteActions: PaletteActions = {
+    openFile: select,
+    newFile: () => newEntry('file'),
+    newFolder: () => newEntry('folder'),
+    switchBranch,
+    newBranch: () => setNewBranchOpen(true),
+    publish: () => setPublishOpen(true),
+    setMode: changeMode,
+    showHistory: () => showSide('history'),
+    toggleExplorer: () => setPanel(explorerPanel, !explorerOpen, setExplorerOpen),
+    togglePanel: () => setPanel(sidePanel, !sideOpen, setSideOpen),
+    build: build.start,
+  };
+
+  // Ctrl/Cmd+K di mana pun (termasuk di dalam editor).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPaletteOpen((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+  }, []);
+
+  const readerPath =
+    selectedPath && branch === DEFAULT_BRANCH ? readerPathFor(selectedPath, content) : null;
+  const isDoc = selectedPath !== null && isDocument(selectedPath);
 
   if (workspace.error) {
     return (
@@ -137,6 +231,30 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
       <AppHeader
         actions={
           <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPaletteOpen(true)}
+              title="Ctrl+K"
+              aria-label={t('palette.title')}
+            >
+              <Search />
+              <kbd className="hidden font-mono text-[11px] text-muted-foreground lg:inline">
+                Ctrl K
+              </kbd>
+            </Button>
+            {branch !== DEFAULT_BRANCH ? (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!canWrite}
+                onClick={() => setPublishOpen(true)}
+                data-testid="publish-open"
+              >
+                <Rocket />
+                <span className="hidden md:inline">{t('branches.publish')}</span>
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"
@@ -173,25 +291,31 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
           <ChevronLeft className="size-4" />
         </Link>
         <span className="truncate font-medium">{workspace.data?.name ?? '…'}</span>
-        <span className="hidden rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground sm:inline">
-          main
-        </span>
+        <BranchMenu
+          workspaceId={workspaceId}
+          branch={branch}
+          canWrite={canWrite}
+          onSwitch={switchBranch}
+          createOpen={newBranchOpen}
+          onCreateOpenChange={setNewBranchOpen}
+          onPublish={() => setPublishOpen(true)}
+        />
         <div className="ml-auto flex items-center">
           <Button
             variant="ghost"
             size="icon"
             aria-pressed={explorerOpen}
             aria-label={t('explorer.title')}
-            onClick={() => togglePanel(explorerPanel, explorerOpen, setExplorerOpen)}
+            onClick={() => setPanel(explorerPanel, !explorerOpen, setExplorerOpen)}
           >
             <PanelLeft />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            aria-pressed={outlineOpen}
-            aria-label={t('outline.title')}
-            onClick={() => togglePanel(outlinePanel, outlineOpen, setOutlineOpen)}
+            aria-pressed={sideOpen}
+            aria-label={t('side.title')}
+            onClick={() => setPanel(sidePanel, !sideOpen, setSideOpen)}
           >
             <PanelRight />
           </Button>
@@ -210,7 +334,10 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
           className="bg-surface"
         >
           <Explorer
+            key={branch}
             workspaceId={workspaceId}
+            branch={branch}
+            createRequest={createRequest}
             selectedPath={selectedPath}
             canWrite={canWrite}
             onSelect={select}
@@ -219,19 +346,21 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
           />
         </Panel>
         <Separator className="w-px bg-border transition-colors hover:bg-accent data-[separator=active]:bg-accent" />
-        <Panel defaultSize="62" minSize="30">
+        <Panel defaultSize="60" minSize="30">
           {selectedPath ? (
             <FileEditor
-              key={selectedPath}
+              key={`${branch}:${selectedPath}`}
               workspaceId={workspaceId}
+              branch={branch}
               path={selectedPath}
               canWrite={canWrite}
               mode={mode}
+              inspect={inspect}
+              onCloseInspect={() => setInspect(null)}
+              onDirtyChange={setDirty}
               onModeChange={changeMode}
               onContentChange={setContent}
-              registerJump={(fn) => {
-                jump.current = fn;
-              }}
+              registerActions={registerActions}
             />
           ) : (
             <div className="grid h-full place-items-center p-6 text-center">
@@ -244,18 +373,103 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         </Panel>
         <Separator className="w-px bg-border transition-colors hover:bg-accent data-[separator=active]:bg-accent" />
         <Panel
-          panelRef={outlinePanel}
-          defaultSize="18"
-          minSize="12"
-          maxSize="35"
+          panelRef={sidePanel}
+          defaultSize="20"
+          minSize="14"
+          maxSize="40"
           collapsible
           collapsedSize="0"
-          onResize={(size) => setOutlineOpen(size.asPercentage > 0)}
+          onResize={(size) => setSideOpen(size.asPercentage > 0)}
           className="bg-surface"
         >
-          <Outline source={selectedPath ? content : ''} onJump={(line) => jump.current?.(line)} />
+          <aside aria-label={t('side.title')} className="flex h-full flex-col">
+            <div
+              role="tablist"
+              aria-label={t('side.title')}
+              className="flex h-10 shrink-0 items-end gap-1 border-b border-border px-2"
+            >
+              {SIDE_TABS.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  id={`side-tab-${tab}`}
+                  aria-selected={sideTab === tab}
+                  aria-controls="side-panel"
+                  onClick={() => changeSideTab(tab)}
+                  className={cn(
+                    '-mb-px border-b-2 border-transparent px-2 pb-2 text-xs font-medium text-muted-foreground hover:text-foreground',
+                    sideTab === tab && 'border-accent text-foreground',
+                  )}
+                >
+                  {t(`side.${tab}`)}
+                </button>
+              ))}
+            </div>
+            <div
+              id="side-panel"
+              role="tabpanel"
+              aria-labelledby={`side-tab-${sideTab}`}
+              className="min-h-0 flex-1 overflow-auto"
+            >
+              {sideTab === 'outline' ? (
+                <Outline
+                  source={selectedPath ? content : ''}
+                  onJump={(line) => editorActions.current?.jump(line)}
+                />
+              ) : sideTab === 'properties' ? (
+                isDoc ? (
+                  <FrontmatterPanel
+                    key={`${branch}:${selectedPath}`}
+                    source={content}
+                    readOnly={!canWrite}
+                    onChange={(next) => editorActions.current?.change(next)}
+                  />
+                ) : (
+                  <p className="p-3 text-sm text-muted-foreground">
+                    {t('frontmatter.notDocument')}
+                  </p>
+                )
+              ) : (
+                <HistoryPanel
+                  workspaceId={workspaceId}
+                  branch={branch}
+                  path={selectedPath}
+                  selected={inspect?.kind === 'version' ? inspect.entry.commit : null}
+                  blameActive={inspect?.kind === 'blame'}
+                  onSelect={(entry) => setInspect({ kind: 'version', entry })}
+                  onBlame={() =>
+                    setInspect((cur) => (cur?.kind === 'blame' ? null : { kind: 'blame' }))
+                  }
+                />
+              )}
+            </div>
+          </aside>
         </Panel>
       </Group>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        workspaceId={workspaceId}
+        branch={branch}
+        canWrite={canWrite}
+        hasFile={selectedPath !== null}
+        actions={paletteActions}
+      />
+      {branch !== DEFAULT_BRANCH ? (
+        <PublishDialog
+          workspaceId={workspaceId}
+          branch={branch}
+          open={publishOpen}
+          onOpenChange={setPublishOpen}
+          unsavedChanges={dirty}
+          onPublished={({ branchDeleted }) => {
+            build.watch();
+            if (branchDeleted) switchBranch(DEFAULT_BRANCH);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

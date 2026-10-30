@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { API_URL, E2E_USER, E2E_WORKSPACE_ID, READER_URL } from './support/env';
-import { appendText, editorText, login, openFile, save } from './support/studio';
+import {
+  PAGE_COMPILE_TIMEOUT,
+  appendText,
+  editorText,
+  login,
+  openFile,
+  save,
+} from './support/studio';
 
 test('(1) buat file → edit di source → simpan → tampil di reader', async ({ page }) => {
   const marker = `Halo dari e2e ${Date.now()}`;
@@ -8,7 +15,8 @@ test('(1) buat file → edit di source → simpan → tampil di reader', async (
 
   await login(page);
   await page.getByRole('link', { name: /Contoh/ }).click();
-  await expect(page.getByRole('tree')).toBeVisible();
+  // Kunjungan pertama ke halaman workspace memicu kompilasi dev server (bisa > 15 detik).
+  await expect(page.getByRole('tree')).toBeVisible({ timeout: PAGE_COMPILE_TIMEOUT });
 
   // Buat file baru lewat context menu folder docs.
   await page.locator('[data-path="docs"]').click({ button: 'right' });

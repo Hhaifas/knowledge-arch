@@ -41,8 +41,8 @@ const fixtures = listMarkdown(fixturesDir);
 const sampleDocs = listMarkdown(path.join(sampleRoot, 'docs'));
 
 describe('fixture round-trip', () => {
-  it('berisi cukup kasus (target ≥ 30 di Fase 3b)', () => {
-    expect(fixtures.length).toBeGreaterThanOrEqual(25);
+  it('berisi cukup kasus (≥ 30, SPEC 5.3)', () => {
+    expect(fixtures.length).toBeGreaterThanOrEqual(30);
   });
 
   it.each(fixtures.map((f) => [path.basename(f), f]))('%s valid', async (_name, file) => {

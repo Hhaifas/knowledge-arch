@@ -8,7 +8,10 @@ export class StorageError extends Error {
       | 'invalid_ref'
       | 'path_conflict'
       | 'workspace_not_found'
-      | 'workspace_exists',
+      | 'workspace_exists'
+      | 'branch_exists'
+      | 'protected_branch'
+      | 'nothing_to_publish',
     message: string,
   ) {
     super(message);
@@ -29,5 +32,13 @@ export class ConflictError extends Error {
         : 'Konflik: head branch berubah selama operasi',
     );
     this.name = 'ConflictError';
+  }
+}
+
+/** Publish gagal: branch dan main mengubah bagian yang sama dari file-file ini. */
+export class MergeConflictError extends Error {
+  constructor(readonly paths: string[]) {
+    super(`Konflik merge pada: ${paths.join(', ')}`);
+    this.name = 'MergeConflictError';
   }
 }

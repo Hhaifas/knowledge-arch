@@ -6,12 +6,16 @@ import type { AppEnv, Services } from './context.ts';
 import { handleError, httpError } from './http/errors.ts';
 import { clientIp, sessionMiddleware } from './http/middleware.ts';
 import { rateLimit } from './lib/rate-limit.ts';
+import { assetRoutes } from './routes/assets.ts';
+import { branchRoutes } from './routes/branches.ts';
 import { buildRoutes } from './routes/builds.ts';
 import { fileRoutes } from './routes/files.ts';
+import { historyRoutes } from './routes/history.ts';
 import { validationHook } from './routes/validation.ts';
 import { workspaceRoutes } from './routes/workspaces.ts';
 
 const MINUTE = 60_000;
+const ASSET_UPLOAD = /^\/workspaces\/[^/]+\/assets\/?$/;
 
 export function createApp(services: Services) {
   const { env, auth } = services;
@@ -38,14 +42,14 @@ export function createApp(services: Services) {
   );
   app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
 
-  app.use(
-    '/workspaces/*',
-    bodyLimit({
-      maxSize: 4 * 1024 * 1024,
-      onError: () => {
-        throw httpError(413, 'payload_too_large');
-      },
-    }),
+  const tooLarge = () => {
+    throw httpError(413, 'payload_too_large');
+  };
+  const jsonLimit = bodyLimit({ maxSize: 4 * 1024 * 1024, onError: tooLarge });
+  // Unggahan aset (multipart) punya batas sendiri; sisa form dan header diberi ruang 64 KB.
+  const assetLimit = bodyLimit({ maxSize: env.ASSET_MAX_BYTES + 64 * 1024, onError: tooLarge });
+  app.use('/workspaces/*', (c, next) =>
+    ASSET_UPLOAD.test(c.req.path) ? assetLimit(c, next) : jsonLimit(c, next),
   );
   app.use('/workspaces', sessionMiddleware(services));
   app.use('/workspaces/*', sessionMiddleware(services));
@@ -59,6 +63,9 @@ export function createApp(services: Services) {
 
   app.route('/', workspaceRoutes(services));
   app.route('/', fileRoutes(services));
+  app.route('/', historyRoutes(services));
+  app.route('/', branchRoutes(services));
+  app.route('/', assetRoutes(services));
   app.route('/', buildRoutes(services));
 
   app.get('/openapi.json', (c) => {

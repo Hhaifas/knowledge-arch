@@ -5,12 +5,16 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   completionKeymap,
+  snippet,
+  type Completion,
   type CompletionContext,
+  type CompletionResult,
+  type CompletionSource,
 } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
-import { HighlightStyle, bracketMatching, syntaxHighlighting } from '@codemirror/language';
+import { bracketMatching, syntaxHighlighting } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
@@ -25,8 +29,14 @@ import {
 } from '@codemirror/view';
 import { allowedComponents } from '@knowledge-arch/mdx-kit';
 import { lintDocument, type DocFormat } from '@knowledge-arch/mdx-kit/preview';
-import { tags } from '@lezer/highlight';
 import { useEffect, useRef } from 'react';
+import { editorHighlight as highlight, editorTheme as theme } from '@/lib/codemirror-theme';
+import {
+  matchSlashCommand,
+  slashCommandsFor,
+  toSnippet,
+  type SlashCommand,
+} from '@/lib/slash-commands';
 
 export interface SourceEditorHandle {
   scrollToLine(line: number): void;
@@ -40,46 +50,65 @@ interface Props {
   onTopLineChange?(line: number): void;
   onDiagnostics?(count: number): void;
   handleRef?: (handle: SourceEditorHandle | null) => void;
+  /** Label slash menu (terjemahan) per perintah. */
+  slashLabels?: Record<SlashCommand['id'], string>;
+  /**
+   * Unggah gambar (paste, drop, slash menu) → teks markdown yang disisipkan, atau null bila
+   * gagal. Tanpa ini, menempel/menjatuhkan file tidak melakukan apa-apa.
+   */
+  onUploadImage?: (file: File) => Promise<string | null>;
 }
 
-const highlight = HighlightStyle.define([
-  { tag: tags.heading, fontWeight: '650', color: 'var(--ka-foreground)' },
-  { tag: tags.strong, fontWeight: '650' },
-  { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.strikethrough, textDecoration: 'line-through' },
-  { tag: [tags.link, tags.url], color: 'var(--ka-accent)' },
-  { tag: [tags.monospace, tags.string], color: 'var(--ka-success)' },
-  { tag: [tags.keyword, tags.tagName, tags.typeName], color: 'var(--ka-accent)' },
-  { tag: [tags.attributeName, tags.propertyName], color: 'var(--ka-warning)' },
-  {
-    tag: [tags.comment, tags.meta, tags.processingInstruction],
-    color: 'var(--ka-muted-foreground)',
-  },
-  { tag: [tags.number, tags.bool, tags.atom], color: 'var(--ka-danger)' },
-]);
+function imageFiles(list: FileList | null | undefined): File[] {
+  return [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
+}
 
-const theme = EditorView.theme({
-  '&': { height: '100%', fontSize: '14px', backgroundColor: 'var(--ka-background)' },
-  '.cm-scroller': { fontFamily: 'var(--ka-font-mono)', lineHeight: '1.65' },
-  '.cm-content': { padding: '16px 0', caretColor: 'var(--ka-accent)' },
-  '.cm-line': { padding: '0 16px' },
-  '.cm-gutters': {
-    backgroundColor: 'var(--ka-background)',
-    color: 'var(--ka-muted-foreground)',
-    border: 'none',
-  },
-  '.cm-activeLine, .cm-activeLineGutter': {
-    backgroundColor: 'color-mix(in srgb, var(--ka-muted) 70%, transparent)',
-  },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-    backgroundColor: 'color-mix(in srgb, var(--ka-accent) 22%, transparent) !important',
-  },
-  '.cm-tooltip': {
-    border: '1px solid var(--ka-border)',
-    backgroundColor: 'var(--ka-background)',
-    borderRadius: 'var(--ka-radius-sm)',
-  },
-});
+/** Pilih file gambar lewat dialog sistem. */
+function pickImage(): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png,image/jpeg,image/gif,image/webp,image/avif';
+    input.addEventListener('change', () => resolve(input.files?.[0] ?? null), { once: true });
+    input.addEventListener('cancel', () => resolve(null), { once: true });
+    input.click();
+  });
+}
+
+/**
+ * Slash menu (SPEC 5.4 no. 4): `/` di awal baris membuka daftar sisipan. Isi yang sama
+ * dengan editor visual (lib/slash-commands), ditambah math yang hanya bisa di source.
+ */
+function slashCompletions(
+  format: DocFormat,
+  labels: () => Record<SlashCommand['id'], string> | undefined,
+  onImage: (view: EditorView, at: number) => void,
+): CompletionSource {
+  return (context: CompletionContext): CompletionResult | null => {
+    const match = context.matchBefore(/^\s*\/[\w-]*/);
+    const names = labels();
+    if (!match || !names) return null;
+    const slash = match.from + match.text.indexOf('/');
+    const query = match.text.slice(match.text.indexOf('/') + 1);
+    const options = slashCommandsFor(format, 'source')
+      .filter((c) => matchSlashCommand(c, names[c.id], query))
+      .map((c): Completion => ({
+        label: names[c.id],
+        detail: `/${c.id}`,
+        type: 'keyword',
+        // Ganti seluruh `/query`, termasuk garis miringnya.
+        apply: (view, completion, _from, to) => {
+          if (c.markdown !== null) {
+            snippet(toSnippet(c.markdown))(view, completion, slash, to);
+            return;
+          }
+          view.dispatch({ changes: { from: slash, to, insert: '' } });
+          onImage(view, slash);
+        },
+      }));
+    return { from: slash + 1, options, filter: false };
+  };
+}
 
 /** Autocomplete `<Kompo…` → komponen allowlist mdx-kit (hanya di .mdx). */
 function componentCompletions(context: CompletionContext) {
@@ -99,16 +128,60 @@ export function SourceEditor({
   onTopLineChange,
   onDiagnostics,
   handleRef,
+  slashLabels,
+  onUploadImage,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // Callback terbaru tanpa membuat ulang editor setiap render.
-  const callbacks = useRef({ onChange, onSave, onTopLineChange, onDiagnostics });
-  callbacks.current = { onChange, onSave, onTopLineChange, onDiagnostics };
+  const callbacks = useRef({
+    onChange,
+    onSave,
+    onTopLineChange,
+    onDiagnostics,
+    slashLabels,
+    onUploadImage,
+  });
+  callbacks.current = {
+    onChange,
+    onSave,
+    onTopLineChange,
+    onDiagnostics,
+    slashLabels,
+    onUploadImage,
+  };
 
   useEffect(() => {
     if (!host.current) return;
     const mdLanguage = markdown({ base: markdownLanguage, codeLanguages: languages });
+    // Unggah gambar lalu sisipkan tautannya di posisi `at` (dipetakan bila dokumen berubah).
+    const insertImages = (v: EditorView, files: File[], at: number) => {
+      const upload = callbacks.current.onUploadImage;
+      if (!upload || files.length === 0) return;
+      void (async () => {
+        let pos = at;
+        for (const file of files) {
+          const text = await upload(file);
+          if (!text || !v.dom.isConnected) continue;
+          pos = Math.min(pos, v.state.doc.length);
+          v.dispatch({
+            changes: { from: pos, insert: text },
+            selection: { anchor: pos + text.length },
+          });
+          pos += text.length;
+        }
+      })();
+    };
+    const sources: CompletionSource[] = [
+      slashCompletions(
+        format,
+        () => callbacks.current.slashLabels,
+        (v, at) => {
+          void pickImage().then((file) => file && insertImages(v, [file], at));
+        },
+      ),
+    ];
+    if (format === 'mdx') sources.push(componentCompletions);
     const state = EditorState.create({
       doc: value,
       extensions: [
@@ -124,7 +197,7 @@ export function SourceEditor({
         yamlFrontmatter({ content: mdLanguage }),
         syntaxHighlighting(highlight),
         theme,
-        ...(format === 'mdx' ? [autocompletion({ override: [componentCompletions] })] : []),
+        autocompletion({ override: sources }),
         lintGutter(),
         linter(
           async (v): Promise<Diagnostic[]> => {
@@ -159,6 +232,22 @@ export function SourceEditor({
           if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
         }),
         EditorView.domEventHandlers({
+          paste: (event, v) => {
+            const files = imageFiles(event.clipboardData?.files);
+            if (files.length === 0 || !callbacks.current.onUploadImage) return false;
+            event.preventDefault();
+            insertImages(v, files, v.state.selection.main.head);
+            return true;
+          },
+          drop: (event, v) => {
+            const files = imageFiles(event.dataTransfer?.files);
+            if (files.length === 0 || !callbacks.current.onUploadImage) return false;
+            event.preventDefault();
+            const at =
+              v.posAtCoords({ x: event.clientX, y: event.clientY }) ?? v.state.selection.main.head;
+            insertImages(v, files, at);
+            return true;
+          },
           scroll: (_event, v) => {
             const block = v.lineBlockAtHeight(v.scrollDOM.scrollTop);
             callbacks.current.onTopLineChange?.(v.state.doc.lineAt(block.from).number);

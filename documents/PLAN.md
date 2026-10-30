@@ -64,24 +64,24 @@ Jika breakdown di bawah perlu diubah, perbarui file ini dan catat alasannya di D
 
 ## Fase 3b: Editor visual dan round-trip
 
-- [ ] Editor **visual** `@mdxeditor/editor`: heading, daftar, tabel, link, gambar, code block, frontmatter, directive (admonition), JSX component dari allowlist
-- [ ] **Plugin Mermaid** kustom: editor kode + preview SVG live, error sintaks jelas, lazy-load
-- [ ] Toggle Visual / Source / Split / Diff untuk file yang sama
-- [ ] Math dan sintaks source-only (footnote, HTML mentah, `import`/`export`): dipertahankan utuh dan tampil di preview
-- [ ] **Fixture suite round-trip** (≥ 30 file) + test otomatis; fallback ke mode source untuk file yang gagal
-- [ ] Test eksplisit: membuka di visual tanpa edit tidak pernah memicu simpan
-- [ ] Spike integrasi Yjs sesuai D-011 (`Y.Text` + mode visual read-only saat kolaborasi) untuk memastikan desain editor kompatibel
+- [x] Editor **visual** `@mdxeditor/editor`: heading, daftar, tabel, link, gambar, code block, frontmatter, directive (admonition), JSX component dari allowlist
+- [x] **Plugin Mermaid** kustom: editor kode + preview SVG live, error sintaks jelas, lazy-load
+- [x] Toggle Visual / Source / Split / Diff untuk file yang sama
+- [x] Math dan sintaks source-only (footnote, HTML mentah, `import`/`export`): dipertahankan utuh dan tampil di preview
+- [x] **Fixture suite round-trip** (≥ 30 file) + test otomatis; fallback ke mode source untuk file yang gagal
+- [x] Test eksplisit: membuka di visual tanpa edit tidak pernah memicu simpan
+- [x] Spike integrasi Yjs sesuai D-011 (`Y.Text` + mode visual read-only saat kolaborasi) untuk memastikan desain editor kompatibel
 
 **Selesai bila:** edit di visual dan source tersimpan tanpa kehilangan isi, dan fixture round-trip lulus.
 
 ## Fase 4: Riwayat, branch, dan alat penulis
 
-- [ ] Riwayat versi per file, diff side-by-side, restore, blame
-- [ ] Branch + alur Publish (merge ke `main`) ala pull request ringan, memicu rebuild reader
-- [ ] Upload aset (drag-drop, paste, simpan ke folder aset relatif) dengan batas ukuran dan tipe file
-- [ ] Frontmatter editor (form Zod, sinkron dua arah dengan YAML)
-- [ ] Command palette (Cmd/Ctrl+K), slash menu, template file baru
-- [ ] E2E: (3) restore versi lama
+- [x] Riwayat versi per file, diff side-by-side, restore, blame
+- [x] Branch + alur Publish (merge ke `main`) ala pull request ringan, memicu rebuild reader
+- [x] Upload aset (drag-drop, paste, simpan ke folder aset relatif) dengan batas ukuran dan tipe file
+- [x] Frontmatter editor (form Zod, sinkron dua arah dengan YAML)
+- [x] Command palette (Cmd/Ctrl+K), slash menu, template file baru
+- [x] E2E: (3) restore versi lama
 
 **Selesai bila:** draft di branch bisa di-diff lalu dipublish dan muncul di reader; e2e (3) lulus.
 

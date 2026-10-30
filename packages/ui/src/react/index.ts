@@ -23,3 +23,13 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './menu';
+export {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from './command';

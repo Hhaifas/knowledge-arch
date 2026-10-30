@@ -3,20 +3,36 @@ import { mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { KeyedMutex } from '../lib/keyed-mutex.ts';
 import { normalizeWorkspacePath } from '../lib/path-safety.ts';
-import { ConflictError, StorageError } from './errors.ts';
-import { assertBranchName } from './refs.ts';
+import { ConflictError, MergeConflictError, StorageError } from './errors.ts';
+import { ZERO_OID, assertBranchName } from './refs.ts';
 import {
   WorkspaceRepo,
   syncWorktree,
   type Author,
+  type BlameResult,
   type Change,
   type CommitResult,
+  type FileChange,
   type Head,
+  type HistoryEntry,
   type TreeEntry,
 } from './repo.ts';
 
 export const DEFAULT_BRANCH = 'main';
 const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export interface BranchInfo {
+  name: string;
+  commit: string;
+  /** Waktu commit terakhir (author), ISO 8601. */
+  updatedAt: string;
+  /** Titik cabang dari main; dasar diff untuk publish. */
+  mergeBase: string | null;
+  /** Commit di branch yang belum ada di main. */
+  ahead: number;
+  /** Commit di main yang belum ada di branch. */
+  behind: number;
+}
 
 export interface WriteResult extends CommitResult {
   path: string;
@@ -236,6 +252,248 @@ export class WorkspaceStorage {
         author: input.author,
       });
       return { ...result, path: to, sha: source.type === 'blob' ? source.sha : null };
+    });
+  }
+
+  /** Riwayat commit sebuah ref, atau hanya yang mengubah `path` (file: mengikuti rename). */
+  async history(
+    workspaceId: string,
+    input: { ref: string; path?: string; limit: number; skip?: number },
+  ): Promise<{ commit: string; entries: HistoryEntry[] }> {
+    const repo = this.#repo(workspaceId);
+    const commit = await repo.resolveRef(input.ref);
+    const safePath = input.path === undefined ? undefined : normalizeWorkspacePath(input.path);
+    const entry = safePath ? await repo.entryAt(commit, safePath) : null;
+    const entries = await repo.log(commit, {
+      ...(safePath && { path: safePath, follow: entry?.type === 'blob' }),
+      limit: input.limit,
+      ...(input.skip !== undefined && { skip: input.skip }),
+    });
+    return { commit, entries };
+  }
+
+  async blame(
+    workspaceId: string,
+    ref: string,
+    filePath: string,
+  ): Promise<{ commit: string; path: string } & BlameResult> {
+    const repo = this.#repo(workspaceId);
+    const safePath = normalizeWorkspacePath(filePath);
+    const commit = await repo.resolveRef(ref);
+    const entry = await repo.entryAt(commit, safePath);
+    if (!entry) throw new StorageError('file_not_found', `File tidak ditemukan: ${safePath}`);
+    if (entry.type !== 'blob') throw new StorageError('not_a_file', `Bukan file: ${safePath}`);
+    return { commit, path: safePath, ...(await repo.blame(commit, safePath)) };
+  }
+
+  /** File yang berbeda antara dua ref (dua titik: isi `from` dibanding isi `to`). */
+  async diff(
+    workspaceId: string,
+    input: { from: string; to: string; path?: string },
+  ): Promise<{ from: string; to: string; files: FileChange[] }> {
+    const repo = this.#repo(workspaceId);
+    const [from, to] = [await repo.resolveRef(input.from), await repo.resolveRef(input.to)];
+    const safePath = input.path === undefined ? undefined : normalizeWorkspacePath(input.path);
+    return { from, to, files: await repo.diffFiles(from, to, safePath) };
+  }
+
+  /**
+   * Kembalikan isi file ke versinya pada commit `from` (byte identik, satu commit baru).
+   * `sourcePath` = path file pada commit itu bila sudah di-rename sejak saat itu.
+   * `baseSha` = SHA saat ini yang dilihat klien (null bila file sudah dihapus).
+   */
+  async restoreFile(
+    workspaceId: string,
+    input: {
+      branch: string;
+      path: string;
+      from: string;
+      sourcePath?: string;
+      baseSha: string | null;
+      message: string;
+      author: Author;
+    },
+  ): Promise<WriteResult> {
+    const target = normalizeWorkspacePath(input.path);
+    const sourcePath = normalizeWorkspacePath(input.sourcePath ?? input.path);
+    const repo = this.#repo(workspaceId);
+    const fromCommit = await repo.resolveRef(input.from);
+    const source = await repo.entryAt(fromCommit, sourcePath);
+    if (!source) {
+      throw new StorageError('file_not_found', `File tidak ada pada ${input.from}: ${sourcePath}`);
+    }
+    if (source.type !== 'blob') throw new StorageError('not_a_file', `Bukan file: ${sourcePath}`);
+    return this.#mutate(workspaceId, input.branch, async (_repo, head) => {
+      const entries = await repo.entriesAt(head.commit, [...ancestors(target), target]);
+      assertNoFileAncestor(entries, target);
+      const current = entries.get(target);
+      if (current && current.type !== 'blob') {
+        throw new StorageError('path_conflict', `Sudah ada folder dengan nama ${target}`);
+      }
+      assertBase(target, input.baseSha, current?.sha ?? null);
+      const result = await repo.commit({
+        branch: input.branch,
+        parent: head,
+        changes: [{ type: 'putBlob', path: target, sha: source.sha, mode: source.mode }],
+        message: input.message,
+        author: input.author,
+      });
+      return { ...result, path: target, sha: source.sha };
+    });
+  }
+
+  /**
+   * Simpan aset baru di `dir` dengan nama unik: bila `name` sudah dipakai, dicoba
+   * `nama-1.ext`, `nama-2.ext`, dst. Tidak pernah menimpa file yang ada.
+   */
+  async addAsset(
+    workspaceId: string,
+    input: {
+      branch: string;
+      dir: string;
+      name: string;
+      content: Buffer;
+      message: (path: string) => string;
+      author: Author;
+    },
+  ): Promise<WriteResult> {
+    const dir = normalizeWorkspacePath(input.dir);
+    normalizeWorkspacePath(input.name); // satu segmen yang aman
+    if (input.name.includes('/')) throw new StorageError('path_conflict', 'Nama aset tidak valid');
+    const dot = input.name.lastIndexOf('.');
+    const stem = dot > 0 ? input.name.slice(0, dot) : input.name;
+    const ext = dot > 0 ? input.name.slice(dot) : '';
+    return this.#mutate(workspaceId, input.branch, async (repo, head) => {
+      const dirEntries = await repo.entriesAt(head.commit, [...ancestors(`${dir}/x`), dir]);
+      assertNoFileAncestor(dirEntries, `${dir}/x`);
+      if (dirEntries.get(dir)?.type === 'blob') {
+        throw new StorageError('path_conflict', `${dir} adalah file, bukan folder`);
+      }
+      const taken = new Set(
+        dirEntries.has(dir) ? (await repo.listDir(head.commit, dir)).map((e) => e.path) : [],
+      );
+      let target = `${dir}/${input.name}`;
+      for (let i = 1; taken.has(target); i++) {
+        if (i > 999) throw new StorageError('path_conflict', `Nama aset sudah dipakai: ${target}`);
+        target = `${dir}/${stem}-${i}${ext}`;
+      }
+      const result = await repo.commit({
+        branch: input.branch,
+        parent: head,
+        changes: [{ type: 'put', path: target, content: input.content }],
+        message: input.message(target),
+        author: input.author,
+      });
+      return { ...result, path: target, sha: result.blobs.get(target) ?? null };
+    });
+  }
+
+  /** Branch beserta posisinya terhadap `main` (ahead = commit yang akan dipublish). */
+  async branches(workspaceId: string): Promise<BranchInfo[]> {
+    const repo = this.#repo(workspaceId);
+    const list = await repo.listBranches();
+    const main = list.find((b) => b.name === DEFAULT_BRANCH)?.commit ?? null;
+    return Promise.all(
+      list.map(async ({ name, commit }) => {
+        const info = await repo.commitInfo(commit);
+        if (!main || name === DEFAULT_BRANCH) {
+          return { name, commit, updatedAt: info.date, mergeBase: commit, ahead: 0, behind: 0 };
+        }
+        const [mergeBase, ahead, behind] = await Promise.all([
+          repo.mergeBase(main, commit),
+          repo.countCommits(main, commit),
+          repo.countCommits(commit, main),
+        ]);
+        return { name, commit, updatedAt: info.date, mergeBase, ahead, behind };
+      }),
+    );
+  }
+
+  async createBranch(
+    workspaceId: string,
+    input: { name: string; from: string },
+  ): Promise<{ name: string; commit: string }> {
+    const name = assertBranchName(input.name);
+    const repo = this.#repo(workspaceId);
+    return this.#locks.runExclusive(workspaceId, async () => {
+      if (await repo.tryResolveRef(name)) {
+        throw new StorageError('branch_exists', `Branch sudah ada: ${name}`);
+      }
+      // Git menolak `a` dan `a/b` bersamaan (ref disimpan sebagai file/folder).
+      const clash = (await repo.listBranches()).find(
+        (b) => b.name.startsWith(`${name}/`) || name.startsWith(`${b.name}/`),
+      );
+      if (clash) throw new StorageError('branch_exists', `Bentrok dengan branch ${clash.name}`);
+      const commit = await repo.resolveRef(input.from);
+      await repo.updateBranch(name, commit, ZERO_OID, `branch ${name} dari ${input.from}`);
+      return { name, commit };
+    });
+  }
+
+  /** Hapus branch; `expected` = commit yang dilihat klien (tolak bila sudah bergeser). */
+  async deleteBranch(workspaceId: string, input: { name: string; expected: string }) {
+    const name = assertBranchName(input.name);
+    if (name === DEFAULT_BRANCH) {
+      throw new StorageError('protected_branch', `Branch ${DEFAULT_BRANCH} tidak bisa dihapus`);
+    }
+    const repo = this.#repo(workspaceId);
+    await this.#locks.runExclusive(workspaceId, async () => {
+      await repo.resolveRef(name);
+      await repo.deleteBranch(name, input.expected);
+    });
+  }
+
+  /**
+   * Publish = merge branch ke `main` (commit merge dengan dua parent), seperti pull request
+   * ringan. `expected` = head branch yang sudah ditinjau pengguna: commit baru di branch
+   * sejak itu → ConflictError, agar yang dipublish selalu yang sudah dilihat.
+   */
+  async publish(
+    workspaceId: string,
+    input: {
+      branch: string;
+      expected: string;
+      message: string;
+      author: Author;
+      deleteBranch: boolean;
+    },
+  ): Promise<{ commit: string; files: FileChange[]; branchDeleted: boolean }> {
+    const name = assertBranchName(input.branch);
+    if (name === DEFAULT_BRANCH) {
+      throw new StorageError('protected_branch', `Tidak bisa publish ${DEFAULT_BRANCH} ke dirinya`);
+    }
+    const repo = this.#repo(workspaceId);
+    return this.#locks.runExclusive(workspaceId, async () => {
+      const head = await repo.resolveRef(name);
+      if (head !== input.expected) throw new ConflictError(null, input.expected, head);
+      const main = await repo.resolveRef(DEFAULT_BRANCH);
+      if ((await repo.countCommits(main, head)) === 0) {
+        throw new StorageError('nothing_to_publish', `Tidak ada perubahan baru di ${name}`);
+      }
+      const base = await repo.mergeBase(main, head);
+      const files = base ? await repo.diffFiles(base, head) : [];
+      const merged = await repo.mergeTrees(main, head);
+      if (!merged.clean) throw new MergeConflictError(merged.conflicts);
+
+      const commit = await repo.commitTree({
+        tree: merged.tree,
+        parents: [main, head],
+        message: input.message,
+        author: input.author,
+      });
+      await repo.updateBranch(DEFAULT_BRANCH, commit, main, `publish ${name}`);
+      await syncWorktree(this.paths(workspaceId).worktree).catch((error: unknown) => {
+        console.error(`Gagal sinkron worktree ${workspaceId}:`, error);
+      });
+      let branchDeleted = false;
+      if (input.deleteBranch) {
+        // Publish sudah berhasil; gagal menghapus branch tidak membatalkannya.
+        branchDeleted = await repo.deleteBranch(name, head).then(
+          () => true,
+          () => false,
+        );
+      }
+      return { commit, files, branchDeleted };
     });
   }
 

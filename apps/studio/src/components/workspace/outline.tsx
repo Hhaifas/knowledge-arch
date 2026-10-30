@@ -12,9 +12,6 @@ export function Outline({ source, onJump }: { source: string; onJump(line: numbe
 
   return (
     <nav aria-label={t('title')} className="flex h-full flex-col">
-      <div className="flex h-10 shrink-0 items-center border-b border-border px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {t('title')}
-      </div>
       <div className="min-h-0 flex-1 overflow-auto p-2">
         {headings.length === 0 ? (
           <p className="p-1 text-sm text-muted-foreground">{t('empty')}</p>

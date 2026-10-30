@@ -7,6 +7,7 @@ import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
 import { Card, Cards } from '../components/Cards';
 import { Steps } from '../components/Steps';
+import type { DocFormat } from '../format';
 import { rehypePlugins, remarkImportAllowlist, remarkPlugins } from '../plugins';
 import { Admonition, TabItem, Tabs } from './components';
 import {
@@ -21,12 +22,7 @@ export { Admonition, TabItem, Tabs } from './components';
 export { normalizeLegacyAdmonitionTitles } from './plugins';
 export type { MDXContent as PreviewContent } from 'mdx/types';
 
-export type DocFormat = 'md' | 'mdx';
-
-/** `.mdx` → MDX, selain itu Markdown biasa (sama dengan `markdown.format: 'detect'` di reader). */
-export function formatOf(path: string): DocFormat {
-  return path.toLowerCase().endsWith('.mdx') ? 'mdx' : 'md';
-}
+export { formatOf, type DocFormat } from '../format';
 
 /** Komponen global di preview; sama dengan allowlist reader (mdx-kit/allowlist.ts). */
 export const previewComponents = {

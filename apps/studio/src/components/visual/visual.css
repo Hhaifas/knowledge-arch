@@ -1,0 +1,237 @@
+@import '../../styles/prose.css';
+
+/* Editor visual (MDXEditor) di atas design tokens: variabel bawaan MDXEditor dipetakan ke --ka-*. */
+.ka-mdxeditor {
+  --accentSolid: var(--ka-accent);
+  --accentSolidHover: var(--ka-accent);
+  --accentText: var(--ka-accent);
+  --accentBg: var(--ka-accent-subtle);
+  --accentBgHover: var(--ka-accent-subtle);
+  --accentBorder: var(--ka-accent);
+  --basePageBg: var(--ka-background);
+  --baseBase: var(--ka-background);
+  --baseBgSubtle: var(--ka-surface);
+  --baseBg: var(--ka-muted);
+  --baseBgHover: var(--ka-muted);
+  --baseBgActive: var(--ka-muted);
+  --baseLine: var(--ka-border);
+  --baseBorder: var(--ka-border);
+  --baseBorderHover: var(--ka-ring);
+  --baseText: var(--ka-muted-foreground);
+  --baseTextContrast: var(--ka-foreground);
+  --font-body: var(--ka-font-sans);
+  --font-mono: var(--ka-font-mono);
+  min-height: 100%;
+  background: var(--ka-background);
+  color: var(--ka-foreground);
+}
+
+.ka-mdxeditor [role='toolbar'] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-radius: 0;
+  border-bottom: 1px solid var(--ka-border);
+  background: color-mix(in srgb, var(--ka-background) 88%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.ka-visual-content {
+  min-height: 60vh;
+  outline: none;
+}
+
+.ka-visual-content.ka-prose {
+  padding-top: 1.25rem;
+}
+
+/* Konstruksi source-only: tampil, tetapi tidak bisa diedit di visual. */
+.ka-raw {
+  display: inline;
+  padding: 0.05em 0.3em;
+  border: 1px dashed var(--ka-border);
+  border-radius: var(--ka-radius-sm);
+  background: var(--ka-surface);
+  color: var(--ka-muted-foreground);
+  cursor: default;
+}
+
+.ka-raw[data-block] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.ka-raw[data-kind='textDirective'],
+.ka-raw[data-kind='link'] {
+  border-style: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+}
+
+.ka-raw[data-kind='inlineMath'],
+.ka-raw[data-kind='math'] {
+  color: var(--ka-foreground);
+}
+
+.ka-raw-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ka-raw-code {
+  font-family: var(--ka-font-mono);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 0 !important;
+  background: none !important;
+  padding: 0 !important;
+}
+
+.ka-raw[data-block] .ka-raw-code {
+  max-height: 16rem;
+  overflow: auto;
+}
+
+/* Admonition */
+.ka-admonition {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.875rem 0.25rem;
+  border: 1px solid var(--ka-border);
+  border-left: 4px solid var(--ka-accent);
+  border-radius: var(--ka-radius-md);
+  background: var(--ka-surface);
+}
+
+.ka-admonition[data-type='tip'] {
+  border-left-color: var(--ka-success);
+}
+
+.ka-admonition[data-type='warning'],
+.ka-admonition[data-type='caution'] {
+  border-left-color: var(--ka-warning);
+}
+
+.ka-admonition[data-type='danger'] {
+  border-left-color: var(--ka-danger);
+}
+
+.ka-admonition-head,
+.ka-jsx-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+}
+
+.ka-admonition-head select,
+.ka-admonition-head input,
+.ka-jsx-attr input {
+  height: 1.6rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-sm);
+  background: var(--ka-background);
+  color: var(--ka-foreground);
+  font: inherit;
+}
+
+.ka-admonition-head select {
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.ka-admonition-head input {
+  flex: 1;
+  min-width: 8rem;
+}
+
+/* Komponen JSX allowlist */
+.ka-jsx {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-md);
+}
+
+.ka-jsx[data-kind='text'] {
+  display: inline-block;
+  margin: 0;
+  padding: 0.1rem 0.4rem;
+}
+
+.ka-jsx .ka-jsx {
+  background: var(--ka-surface);
+}
+
+.ka-jsx-name {
+  font-family: var(--ka-font-mono);
+  font-weight: 600;
+  color: var(--ka-accent);
+}
+
+.ka-jsx-attr {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  font-family: var(--ka-font-mono);
+  color: var(--ka-muted-foreground);
+}
+
+.ka-jsx-attr[data-flag] {
+  padding: 0 0.3rem;
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-sm);
+}
+
+.ka-jsx-attr[data-expression] input {
+  color: var(--ka-warning);
+}
+
+/* Mermaid: kode di kiri, SVG di kanan */
+.ka-mermaid-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin: 0 0 1rem;
+  border: 1px solid var(--ka-border);
+  border-radius: var(--ka-radius-lg);
+  overflow: hidden;
+}
+
+.ka-mermaid-code {
+  position: relative;
+  border-right: 1px solid var(--ka-border);
+}
+
+.ka-mermaid-code .cm-content {
+  padding: 1.75rem 0 0.75rem;
+}
+
+.ka-mermaid-tag {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.5rem;
+  z-index: 1;
+  font-family: var(--ka-font-mono);
+  font-size: 0.7rem;
+  color: var(--ka-muted-foreground);
+}
+
+@media (max-width: 900px) {
+  .ka-mermaid-block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ka-mermaid-code {
+    border-right: 0;
+    border-bottom: 1px solid var(--ka-border);
+  }
+}

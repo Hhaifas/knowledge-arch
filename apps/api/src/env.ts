@@ -34,6 +34,12 @@ const envSchema = z
       .string()
       .min(1)
       .default(path.join(repoRoot, 'apps', 'reader')),
+    /** Batas ukuran satu unggahan aset (byte). */
+    ASSET_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(5 * 1024 * 1024),
     BUILD_DEBOUNCE_MS: z.coerce.number().int().min(0).default(3000),
     BUILD_TIMEOUT_MS: z.coerce
       .number()

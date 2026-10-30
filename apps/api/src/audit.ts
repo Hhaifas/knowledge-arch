@@ -9,6 +9,11 @@ export type AuditAction =
   | 'file.delete'
   | 'file.move'
   | 'file.copy'
+  | 'file.restore'
+  | 'asset.upload'
+  | 'branch.create'
+  | 'branch.delete'
+  | 'branch.publish'
   | 'build.request';
 
 export interface AuditEntry {
