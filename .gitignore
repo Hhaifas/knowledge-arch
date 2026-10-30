@@ -11,13 +11,13 @@ data/
 
 # build output
 dist/
-build/
 .next/
 .docusaurus/
 .cache-loader/
 .turbo/
 *.tsbuildinfo
 next-env.d.ts
+!apps/api/src/build/
 
 # test
 coverage/
