@@ -8,7 +8,7 @@ Platform dokumentasi Markdown/MDX berbasis Git.
 
 Spesifikasi: [`documents/SPEC.md`](documents/SPEC.md) · Rencana: [`documents/PLAN.md`](documents/PLAN.md) · Keputusan: [`documents/DECISIONS.md`](documents/DECISIONS.md)
 
-> Status: **Fase 2 (reader)**. Editor studio menyusul di Fase 3.
+> Status: **Fase 3a (studio inti + editor source)**. Editor visual menyusul di Fase 3b.
 
 ## Prasyarat
 
@@ -41,7 +41,7 @@ pnpm dev:reader           # http://localhost:3001
 | `pnpm test`      | Vitest                                 |
 | `pnpm test:e2e`  | Playwright (menyalakan API dan studio) |
 
-Sebelum `pnpm test:e2e` pertama kali: `pnpm exec playwright install chromium`.
+Sebelum `pnpm test:e2e` pertama kali: `pnpm exec playwright install chromium`. E2E menyalakan API (dengan data bersih di `e2e/.data`), studio, dan reader sendiri; matikan `dev:api` dan `dev:reader` lebih dulu karena port-nya dipakai.
 
 ## Arsitektur
 
@@ -71,6 +71,17 @@ examples/
 e2e/          test Playwright
 data/         workspaces/ dan sites/ (gitignored)
 ```
+
+## Studio
+
+Buka `http://localhost:3002` (butuh `pnpm dev:api` dan `pnpm dev:studio`), masuk dengan akun dari `pnpm seed` (`demo@knowledge-arch.local` / `demo-password-123`) atau daftar akun baru.
+
+- Explorer: klik kanan untuk file/folder baru, ganti nama (F2), duplikat, hapus (Del); seret untuk memindah.
+- Editor source (CodeMirror 6) dengan lint MDX, mode **Source** atau **Split** (preview di sebelah kanan, ikut scroll editor).
+- `Ctrl+S` = simpan = satu commit. Ketikan yang belum disimpan dicadangkan sebagai draf lokal di browser.
+- Bila orang lain menyimpan file yang sama lebih dulu, Studio menampilkan dialog konflik; tidak ada yang ditimpa tanpa pilihan Anda.
+- Preview MDX berjalan di iframe sandbox dari origin terpisah (`NEXT_PUBLIC_PREVIEW_ORIGIN`, default `http://127.0.0.1:3002`), jadi buka studio lewat `localhost`, bukan `127.0.0.1`.
+- Bahasa (Indonesia/English) dan tema ada di menu pengguna (kanan atas).
 
 ## API
 

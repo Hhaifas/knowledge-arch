@@ -1,0 +1,115 @@
+{
+  "common": {
+    "appName": "knowledge-arch Studio",
+    "cancel": "Batal",
+    "create": "Buat",
+    "save": "Simpan",
+    "delete": "Hapus",
+    "rename": "Ganti nama",
+    "loading": "Memuat…",
+    "retry": "Coba lagi",
+    "errorGeneric": "Terjadi kesalahan: {message}"
+  },
+  "auth": {
+    "title": "Masuk ke Studio",
+    "subtitle": "Tulis dan kelola dokumentasi yang tersimpan di Git.",
+    "signIn": "Masuk",
+    "signUp": "Daftar",
+    "name": "Nama",
+    "email": "Email",
+    "password": "Kata sandi",
+    "toSignUp": "Belum punya akun? Daftar",
+    "toSignIn": "Sudah punya akun? Masuk",
+    "failed": "Gagal: {message}",
+    "signOut": "Keluar"
+  },
+  "dashboard": {
+    "title": "Workspace",
+    "subtitle": "Setiap workspace adalah repo Git berisi dokumen dan aset.",
+    "newWorkspace": "Workspace baru",
+    "newWorkspaceTitle": "Buat workspace",
+    "namePlaceholder": "Mis. Dokumentasi Produk",
+    "empty": "Belum ada workspace",
+    "emptyHint": "Buat workspace pertama, atau jalankan pnpm seed untuk contoh.",
+    "role": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "editor": "Editor",
+      "viewer": "Viewer"
+    }
+  },
+  "header": {
+    "theme": "Tema",
+    "themeLight": "Terang",
+    "themeDark": "Gelap",
+    "themeSystem": "Ikuti sistem",
+    "language": "Bahasa",
+    "openReader": "Buka di Reader",
+    "build": "Build reader",
+    "buildQueued": "Build reader masuk antrean",
+    "buildSuccess": "Build reader selesai",
+    "buildFailed": "Build reader gagal: {message}",
+    "back": "Semua workspace"
+  },
+  "explorer": {
+    "title": "File",
+    "newFile": "File baru",
+    "newFolder": "Folder baru",
+    "refresh": "Muat ulang",
+    "copy": "Duplikat",
+    "nameLabel": "Nama",
+    "newFileIn": "File baru di {dir}",
+    "newFolderIn": "Folder baru di {dir}",
+    "root": "root",
+    "confirmDeleteTitle": "Hapus {name}?",
+    "confirmDeleteFile": "File akan dihapus dari branch main (tetap ada di riwayat Git).",
+    "confirmDeleteFolder": "Folder beserta seluruh isinya akan dihapus dari branch main (tetap ada di riwayat Git).",
+    "empty": "Workspace masih kosong.",
+    "dropHere": "Lepas untuk memindah ke {dir}",
+    "invalid": {
+      "empty": "Nama tidak boleh kosong",
+      "slash": "Nama tidak boleh berisi / atau \\",
+      "dots": "Nama tidak valid"
+    },
+    "changedOnServer": "{path} sudah berubah di server. Daftar file dimuat ulang."
+  },
+  "editor": {
+    "noFile": "Pilih file untuk mulai menulis",
+    "noFileHint": "Klik file di panel kiri, atau buat file baru.",
+    "notEditable": "File ini tidak bisa diedit di Studio (bukan teks).",
+    "mode": {
+      "source": "Source",
+      "split": "Split"
+    },
+    "status": {
+      "clean": "Tersimpan",
+      "dirty": "Belum disimpan",
+      "draft": "Draf lokal tersimpan",
+      "saving": "Menyimpan…",
+      "saved": "Tersimpan sebagai commit",
+      "conflict": "Konflik",
+      "error": "Gagal menyimpan"
+    },
+    "problems": "{count, plural, =0 {Tidak ada masalah} one {# masalah} other {# masalah}}",
+    "draftRestored": "Draf lokal yang belum disimpan dipulihkan.",
+    "draftStale": "Ada draf lokal, tetapi file sudah berubah di server sejak draf dibuat.",
+    "restoreDraft": "Pulihkan draf",
+    "discardDraft": "Buang draf",
+    "unsavedLeave": "Ada perubahan yang belum disimpan."
+  },
+  "conflict": {
+    "title": "File sudah berubah",
+    "description": "Orang lain menyimpan versi baru {path} setelah Anda membukanya. Pilih cara melanjutkan; tidak ada yang ditimpa tanpa persetujuan Anda.",
+    "useServer": "Muat versi server (buang perubahan saya)",
+    "overwrite": "Timpa dengan versi saya",
+    "keepEditing": "Lanjut mengedit"
+  },
+  "outline": {
+    "title": "Outline",
+    "empty": "Belum ada heading."
+  },
+  "preview": {
+    "title": "Preview",
+    "error": "Dokumen belum bisa dirender"
+  }
+}

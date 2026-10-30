@@ -1,0 +1,67 @@
+.admonition {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--ka-border);
+  border-left: 4px solid var(--ka-muted-foreground);
+  border-radius: var(--ka-radius-md);
+  background: var(--ka-surface);
+}
+
+.admonition[data-type='info'],
+.admonition[data-type='important'] {
+  border-left-color: var(--ka-accent);
+}
+
+.admonition[data-type='tip'] {
+  border-left-color: var(--ka-success);
+}
+
+.admonition[data-type='warning'] {
+  border-left-color: var(--ka-warning);
+}
+
+.admonition[data-type='danger'] {
+  border-left-color: var(--ka-danger);
+}
+
+.admonitionTitle {
+  margin-bottom: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.admonitionBody > :first-child {
+  margin-top: 0;
+}
+
+.admonitionBody > :last-child {
+  margin-bottom: 0;
+}
+
+.tabs {
+  margin: 1rem 0;
+}
+
+.tabList {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--ka-border);
+  margin-bottom: 0.75rem;
+}
+
+.tab {
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ka-muted-foreground);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--ka-accent);
+  color: var(--ka-accent);
+  font-weight: 600;
+}

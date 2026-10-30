@@ -1,0 +1,115 @@
+{
+  "common": {
+    "appName": "knowledge-arch Studio",
+    "cancel": "Cancel",
+    "create": "Create",
+    "save": "Save",
+    "delete": "Delete",
+    "rename": "Rename",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "errorGeneric": "Something went wrong: {message}"
+  },
+  "auth": {
+    "title": "Sign in to Studio",
+    "subtitle": "Write and manage documentation stored in Git.",
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "toSignUp": "No account yet? Sign up",
+    "toSignIn": "Already have an account? Sign in",
+    "failed": "Failed: {message}",
+    "signOut": "Sign out"
+  },
+  "dashboard": {
+    "title": "Workspaces",
+    "subtitle": "Each workspace is a Git repository of documents and assets.",
+    "newWorkspace": "New workspace",
+    "newWorkspaceTitle": "Create workspace",
+    "namePlaceholder": "e.g. Product Docs",
+    "empty": "No workspaces yet",
+    "emptyHint": "Create your first workspace, or run pnpm seed for a sample.",
+    "role": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "editor": "Editor",
+      "viewer": "Viewer"
+    }
+  },
+  "header": {
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "language": "Language",
+    "openReader": "Open in Reader",
+    "build": "Build reader",
+    "buildQueued": "Reader build queued",
+    "buildSuccess": "Reader build finished",
+    "buildFailed": "Reader build failed: {message}",
+    "back": "All workspaces"
+  },
+  "explorer": {
+    "title": "Files",
+    "newFile": "New file",
+    "newFolder": "New folder",
+    "refresh": "Refresh",
+    "copy": "Duplicate",
+    "nameLabel": "Name",
+    "newFileIn": "New file in {dir}",
+    "newFolderIn": "New folder in {dir}",
+    "root": "root",
+    "confirmDeleteTitle": "Delete {name}?",
+    "confirmDeleteFile": "The file will be removed from the main branch (it stays in Git history).",
+    "confirmDeleteFolder": "The folder and everything in it will be removed from the main branch (it stays in Git history).",
+    "empty": "This workspace is empty.",
+    "dropHere": "Drop to move into {dir}",
+    "invalid": {
+      "empty": "Name cannot be empty",
+      "slash": "Name cannot contain / or \\",
+      "dots": "Invalid name"
+    },
+    "changedOnServer": "{path} changed on the server. File list reloaded."
+  },
+  "editor": {
+    "noFile": "Pick a file to start writing",
+    "noFileHint": "Click a file in the left panel, or create a new one.",
+    "notEditable": "This file cannot be edited in Studio (not text).",
+    "mode": {
+      "source": "Source",
+      "split": "Split"
+    },
+    "status": {
+      "clean": "Saved",
+      "dirty": "Unsaved changes",
+      "draft": "Local draft saved",
+      "saving": "Saving…",
+      "saved": "Saved as a commit",
+      "conflict": "Conflict",
+      "error": "Save failed"
+    },
+    "problems": "{count, plural, =0 {No problems} one {# problem} other {# problems}}",
+    "draftRestored": "Restored an unsaved local draft.",
+    "draftStale": "A local draft exists, but the file changed on the server since it was created.",
+    "restoreDraft": "Restore draft",
+    "discardDraft": "Discard draft",
+    "unsavedLeave": "You have unsaved changes."
+  },
+  "conflict": {
+    "title": "This file has changed",
+    "description": "Someone saved a newer version of {path} after you opened it. Choose how to continue; nothing is overwritten without your consent.",
+    "useServer": "Load server version (discard my changes)",
+    "overwrite": "Overwrite with my version",
+    "keepEditing": "Keep editing"
+  },
+  "outline": {
+    "title": "Outline",
+    "empty": "No headings yet."
+  },
+  "preview": {
+    "title": "Preview",
+    "error": "The document can't be rendered yet"
+  }
+}

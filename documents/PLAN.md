@@ -52,13 +52,13 @@ Jika breakdown di bawah perlu diubah, perbarui file ini dan catat alasannya di D
 
 ## Fase 3a: Studio inti dan editor source
 
-- [ ] Layout studio (explorer, editor, panel kanan; resizable/collapsible), login, dashboard workspace
-- [ ] Kerangka i18n (`next-intl`, semua string lewat key; teks Indonesia + English dasar)
-- [ ] File explorer (tree, rename inline, drag-drop, context menu)
-- [ ] Editor **source** CodeMirror 6 (highlight MDX/YAML, lint dasar)
-- [ ] Preview MDX di browser dengan `mdx-kit` (iframe sandbox), mode Split dengan sinkron scroll
-- [ ] Simpan = commit lewat API, autosave draft, indikator status
-- [ ] E2E: (1) buat → edit → lihat di reader, (2) konflik edit
+- [x] Layout studio (explorer, editor, panel kanan; resizable/collapsible), login, dashboard workspace
+- [x] Kerangka i18n (`next-intl`, semua string lewat key; teks Indonesia + English dasar)
+- [x] File explorer (tree, rename inline, drag-drop, context menu)
+- [x] Editor **source** CodeMirror 6 (highlight MDX/YAML, lint dasar)
+- [x] Preview MDX di browser dengan `mdx-kit` (iframe sandbox), mode Split dengan sinkron scroll
+- [x] Simpan = commit lewat API, autosave draft, indikator status
+- [x] E2E: (1) buat → edit → lihat di reader, (2) konflik edit
 
 **Selesai bila:** buat → edit (source) → simpan → lihat di reader tanpa kehilangan isi; e2e (1) dan (2) lulus.
 

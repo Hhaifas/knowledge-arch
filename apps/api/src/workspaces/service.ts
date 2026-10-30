@@ -31,6 +31,8 @@ export function defaultWorkspaceFiles(name: string): Record<string, string> {
 export async function createWorkspace(
   { db, storage }: Pick<Services, 'db' | 'storage'>,
   input: {
+    /** ID tetap (mis. untuk seed e2e); default UUID acak. */
+    id?: string;
     name: string;
     slug?: string;
     owner: { id: string; author: Author };
@@ -38,7 +40,7 @@ export async function createWorkspace(
     message?: string;
   },
 ): Promise<WorkspaceRow> {
-  const id = randomUUID();
+  const id = input.id ?? randomUUID();
   const slug = input.slug ?? `${slugify(input.name)}-${id.slice(0, 6)}`;
 
   const [existing] = await db

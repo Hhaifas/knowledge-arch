@@ -2,6 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
 import type { Metadata } from 'next';
+import { getLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
@@ -9,10 +10,10 @@ export const metadata: Metadata = {
   description: 'Tulis dan kelola dokumentasi Markdown/MDX berbasis Git.',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  // Tema mengikuti sistem lewat CSS (prefers-color-scheme), jadi tidak ada flash saat load.
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // suppressHydrationWarning: next-themes memasang kelas tema sebelum hydrate (tanpa flash).
   return (
-    <html lang="id">
+    <html lang={await getLocale()} suppressHydrationWarning>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

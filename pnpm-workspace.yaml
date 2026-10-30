@@ -11,3 +11,5 @@ allowBuilds:
   # Binary native datang dari paket opsional per platform (@swc/core-<os>-<arch>);
   # postinstall hanya pemeriksaan/fallback.
   '@swc/core': false
+  # Dipakai next-intl; binary prebuilt datang dari paket per platform.
+  '@parcel/watcher': false

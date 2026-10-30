@@ -31,3 +31,5 @@ Thumbs.db
 *.log
 
 documents/
+# data e2e (dibuat ulang setiap pnpm test:e2e)
+e2e/.data/

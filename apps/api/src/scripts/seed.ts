@@ -32,6 +32,11 @@ async function collectFiles(dir: string, base = dir): Promise<Record<string, Buf
 const env = loadEnv();
 const email = process.env.SEED_EMAIL ?? 'demo@knowledge-arch.local';
 const password = process.env.SEED_PASSWORD ?? 'demo-password-123';
+// ID tetap dipakai e2e agar path worktree (WORKSPACE_PATH reader) diketahui sebelumnya.
+const fixedId = process.env.SEED_WORKSPACE_ID;
+if (fixedId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(fixedId)) {
+  throw new Error('SEED_WORKSPACE_ID harus UUID huruf kecil');
+}
 const { db, close } = await openDatabase(env.DATABASE_URL);
 const storage = new WorkspaceStorage(env.DATA_DIR);
 
@@ -53,6 +58,7 @@ try {
     ws = await createWorkspace(
       { db, storage },
       {
+        ...(fixedId && { id: fixedId }),
         name: 'Contoh',
         slug: SLUG,
         owner: { id: owner.id, author: { name: owner.name, email: owner.email } },

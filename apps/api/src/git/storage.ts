@@ -164,12 +164,19 @@ export class WorkspaceStorage {
     return this.#mutate(workspaceId, input.branch, async (repo, head) => {
       const current = await repo.entryAt(head.commit, safePath);
       if (!current) throw new StorageError('file_not_found', `File tidak ditemukan: ${safePath}`);
-      if (current.type !== 'blob') throw new StorageError('not_a_file', `Bukan file: ${safePath}`);
+      if (current.type !== 'blob' && current.type !== 'tree') {
+        throw new StorageError('not_a_file', `Bukan file atau folder: ${safePath}`);
+      }
+      // Untuk folder, baseSha = SHA tree: isi folder yang berubah sejak dibaca → konflik.
       assertBase(safePath, input.baseSha, current.sha);
+      const paths =
+        current.type === 'blob'
+          ? [safePath]
+          : (await repo.filesUnder(head.commit, safePath)).map((e) => e.path);
       const result = await repo.commit({
         branch: input.branch,
         parent: head,
-        changes: [{ type: 'delete', path: safePath }],
+        changes: paths.map((p) => ({ type: 'delete', path: p })),
         message: input.message,
         author: input.author,
       });

@@ -311,3 +311,38 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
   - `pnpm seed`: user demo + workspace `contoh` dari `examples/sample-workspace` (idempoten). Logika pembuatan workspace dipakai bersama dengan `POST /workspaces` (`workspaces/service.ts`).
 - Alasan: Penggunaan memori dan CPU dapat diprediksi di mesin dev, dan dev server tetap bisa berjalan bersamaan.
 - Konsekuensi: Status build hilang saat API restart; proses terpisah belum sama dengan container (isolasi penuh di Fase 5). Latensi edit → reader dev terukur 8,7 detik (target SPEC < 10 detik): tipis, perlu dipantau.
+
+## D-029: Preview MDX di iframe sandbox dari origin terpisah
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: MDX adalah kode; preview harus disandbox (SPEC 8). Iframe `sandbox="allow-scripts"` tanpa `allow-same-origin` (origin opaque) ditolak dev server Next 16: aset `/_next/*` dengan `Origin: null` diblokir 403, dan origin opaque tidak bisa di-allowlist dengan aman. Perilaku produksi untuk origin opaque (CORS chunk) juga tidak pasti.
+- Keputusan: Halaman `/preview-frame` disajikan dari origin berbeda dengan studio (`NEXT_PUBLIC_PREVIEW_ORIGIN`; dev: studio `http://localhost:3002`, preview `http://127.0.0.1:3002`; produksi: subdomain terpisah) dengan `sandbox="allow-scripts allow-same-origin"`. Karena origin berbeda, kode di preview tidak bisa mengakses DOM, cookie, atau storage studio (terverifikasi: `document.cookie` kosong, akses `parent.document` melempar `SecurityError`). Bila origin preview sama dengan origin studio, iframe otomatis kembali ke sandbox ketat tanpa `allow-same-origin`. Pesan `postMessage` divalidasi dengan `event.source` dan `event.origin` di kedua sisi, dan dikirim ke origin yang spesifik. CSP `/preview-frame`: `frame-ancestors` hanya studio, tanpa form/base, `unsafe-eval` untuk evaluasi MDX. `allowedDevOrigins` = host preview.
+- Alasan: Pola standar playground kode (origin terpisah). Aset Next dimuat same-origin dari sisi iframe, jadi bekerja sama di dev dan produksi.
+- Konsekuensi: Studio harus dibuka lewat `localhost`, bukan `127.0.0.1`, di dev (bila tidak, preview jatuh ke mode ketat dan aset diblokir dev server). Deploy produksi butuh dua hostname untuk app yang sama (dicatat untuk Fase 6). Gambar relatif di preview belum tampil (preview tidak punya akses API); hasil final tetap di reader.
+
+## D-030: Arsitektur studio Fase 3a
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Implementasi Fase 3a (layout, explorer, editor source, preview, simpan).
+- Keputusan:
+  - Komponen UI bersama ditulis dengan pola shadcn/ui (Radix lewat paket `radix-ui`, `cva`, Tailwind + design tokens) di `packages/ui` entry `./react`, bukan lewat CLI shadcn: Button, Input/Label, Dialog, DropdownMenu, ContextMenu.
+  - Data: TanStack Query (cache tree/file, invalidasi setelah mutasi); auth lewat `fetch` langsung ke endpoint Better Auth di `/api/auth/*`, tanpa klien Better Auth. `proxy.ts` (Next 16) hanya mengarahkan ke `/login` bila cookie sesi tidak ada; otorisasi tetap di API.
+  - i18n: `next-intl` tanpa routing locale (cookie `locale`, lalu `Accept-Language`, lalu Indonesia); test memastikan kunci ID/EN identik. Tema: `next-themes` (kelas `dark`/`light`, tanpa flash).
+  - Editor: CodeMirror 6 (Markdown + frontmatter YAML + bahasa code block, lint MDX dari `mdx-kit/preview` `lintDocument` tanpa mengeksekusi kode, autocomplete komponen allowlist di `.mdx`). Mode Source dan Split; sinkron scroll satu arah editor → preview lewat atribut `data-line` (rehype di mdx-kit). Visual/Diff menyusul di Fase 3b.
+  - Simpan: hanya bila isi berbeda dari versi server terakhir; `baseSha` dikirim, 409 membuka dialog (muat versi server / timpa dengan versi saya / lanjut mengedit). Draf lokal di `localStorage` per workspace + path (debounce 800 ms); saat membuka file, draf dipulihkan otomatis hanya bila dibuat dari versi server yang sama, selain itu pengguna ditanya. Draf tidak pernah dikirim ke Git tanpa aksi Simpan.
+  - Explorer: folder baru dibuat sebagai `<folder>/_category_.json` (Git tidak menyimpan folder kosong; file ini bermakna bagi Docusaurus). File baru tanpa ekstensi menjadi `.md` dengan frontmatter `title`. Hapus folder = satu commit, dengan `baseSha` = SHA tree folder (API diperluas: `DELETE` menerima folder). Satu file terbuka pada satu waktu; multi-tab menyusul.
+  - Renderer preview (`mdx-kit/preview`): remark-frontmatter (disembunyikan), GFM, directive → `admonition`, math, rehype-raw untuk `.md`, import dari allowlist dibuang (komponen global), import lain diganti placeholder. Padanan Tabs/TabItem/Admonition untuk preview ada di mdx-kit.
+  - "Buka di Reader" menebak URL halaman dari path dan `slug` (aturan Docusaurus: `docs/` = root, prefiks angka dan `index` dibuang).
+- Alasan: Sederhana, tanpa dependensi besar tambahan, dan memakai ulang mdx-kit untuk lint dan preview.
+- Konsekuensi: Undo history CodeMirror hilang saat beralih Source ↔ Split (editor dibuat ulang).
+
+## D-031: Setup e2e
+
+- Status: Diterima
+- Tanggal: 2026-10-28
+- Konteks: Skenario e2e (1) butuh reader yang membaca workspace yang dibuat selama test.
+- Keputusan: Playwright menyalakan tiga server: API (hapus `e2e/.data` → `pnpm seed` dengan `SEED_WORKSPACE_ID` tetap → dev), studio (boleh dipakai ulang bila sudah jalan), dan reader dev dengan `WORKSPACE_PATH` = worktree workspace e2e (menunggu worktree muncul). Locale browser `id-ID`. Skrip reset menolak menghapus folder selain `e2e/.data`.
+- Alasan: Path worktree harus diketahui saat config dimuat; data e2e terisolasi dari data dev.
+- Konsekuensi: `pnpm test:e2e` butuh port 3001/3002/4000 bebas (kecuali studio) dan memori untuk tiga server dev + Chromium (berjalan di mesin dev, sekitar 1,6 menit).

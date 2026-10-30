@@ -367,3 +367,43 @@ describe('baca per ref', () => {
     expect(existsSync(path.join(target, 'repo.git'))).toBe(true);
   });
 });
+
+describe('hapus folder', () => {
+  it('menghapus seluruh isi folder dalam satu commit, dengan baseSha = SHA tree', async () => {
+    const before = Number(await git().raw(['rev-list', '--count', 'main']));
+    const folder = (await storage.tree(ws, 'main')).entries.find((e) => e.path === 'docs/guide');
+    expect(folder?.type).toBe('dir');
+    await storage.deleteFile(ws, {
+      branch: 'main',
+      path: 'docs/guide',
+      baseSha: folder?.sha ?? '',
+      message: 'hapus folder',
+      author: alice,
+    });
+    const paths = (await storage.tree(ws, 'main')).entries.map((e) => e.path);
+    expect(paths.some((p) => p.startsWith('docs/guide'))).toBe(false);
+    expect(paths).toContain('docs/intro.md');
+    expect(Number(await git().raw(['rev-list', '--count', 'main']))).toBe(before + 1);
+  });
+
+  it('menolak bila isi folder berubah sejak dibaca', async () => {
+    const folder = (await storage.tree(ws, 'main')).entries.find((e) => e.path === 'docs/guide');
+    await storage.writeFile(ws, {
+      branch: 'main',
+      path: 'docs/guide/baru.md',
+      content: 'baru',
+      baseSha: null,
+      message: 'tambah',
+      author: bob,
+    });
+    await expect(
+      storage.deleteFile(ws, {
+        branch: 'main',
+        path: 'docs/guide',
+        baseSha: folder?.sha ?? '',
+        message: 'hapus folder',
+        author: alice,
+      }),
+    ).rejects.toBeInstanceOf(ConflictError);
+  });
+});
