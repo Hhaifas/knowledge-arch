@@ -9,6 +9,10 @@ export const permissions = [
   'file:read',
   'file:write',
   'member:manage',
+  /** Berkomentar (termasuk Viewer), mengubah/menghapus komentar sendiri. */
+  'comment:write',
+  /** Menandai selesai thread milik orang lain. */
+  'comment:moderate',
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -18,9 +22,17 @@ export type Permission = (typeof permissions)[number];
  * Admin mengelola workspace dan member; Owner satu-satunya yang boleh menghapus.
  */
 const grants: Record<Role, readonly Permission[]> = {
-  viewer: ['workspace:read', 'file:read'],
-  editor: ['workspace:read', 'file:read', 'file:write'],
-  admin: ['workspace:read', 'file:read', 'file:write', 'workspace:update', 'member:manage'],
+  viewer: ['workspace:read', 'file:read', 'comment:write'],
+  editor: ['workspace:read', 'file:read', 'file:write', 'comment:write', 'comment:moderate'],
+  admin: [
+    'workspace:read',
+    'file:read',
+    'file:write',
+    'workspace:update',
+    'member:manage',
+    'comment:write',
+    'comment:moderate',
+  ],
   owner: permissions,
 };
 

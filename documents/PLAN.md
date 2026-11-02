@@ -87,15 +87,15 @@ Jika breakdown di bawah perlu diubah, perbarui file ini dan catat alasannya di D
 
 ## Fase 5: Kolaborasi, pencarian, kualitas
 
-- [ ] Yjs + WebSocket (D-011): `Y.Text` sebagai dokumen bersama, `y-codemirror.next` di source, presence, cursor user lain; visual read-only selama sesi kolaborasi
-- [ ] Komentar inline dan mention `@user`
-- [ ] Pencarian global (Orama) dengan filter
-- [ ] Link checker dan lint, panel "Problems"
-- [ ] Import/Export (ZIP, repo GitHub)
-- [ ] Settings workspace: member, domain, token, builder navbar/footer/sidebar
-- [ ] Auth lanjutan: magic link, OAuth GitHub/Google
-- [ ] Sinkronisasi remote Git opsional
-- [ ] Isolasi build workspace (proses terpisah, batas waktu/memori) sesuai SPEC bagian 8
+- [x] Yjs + WebSocket (D-011): `Y.Text` sebagai dokumen bersama, `y-codemirror.next` di source, presence, cursor user lain; visual read-only selama sesi kolaborasi
+- [x] Komentar inline dan mention `@user`
+- [x] Pencarian global (Orama) dengan filter
+- [x] Link checker dan lint, panel "Problems"
+- [x] Import/Export (ZIP, repo GitHub)
+- [x] Settings workspace: member, domain, token, builder navbar/footer/sidebar
+- [x] Auth lanjutan: magic link, OAuth GitHub/Google
+- [x] Sinkronisasi remote Git opsional
+- [x] Isolasi build workspace (proses terpisah, batas waktu/memori) sesuai SPEC bagian 8
 
 **Selesai bila:** dua user mengedit file yang sama tanpa kehilangan data.
 

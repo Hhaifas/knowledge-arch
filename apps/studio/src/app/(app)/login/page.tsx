@@ -1,7 +1,8 @@
 'use client';
 
 import { Button, Input, Label } from '@knowledge-arch/ui/react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Mail } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useState, type FormEvent } from 'react';
@@ -12,7 +13,16 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const queryClient = useQueryClient();
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
+  const [mode, setMode] = useState<'signIn' | 'signUp' | 'magic'>('signIn');
+  const [magicSent, setMagicSent] = useState<string | null>(null);
+  const methods = useQuery({
+    queryKey: ['auth-methods'],
+    queryFn: auth.methods,
+    staleTime: 300_000,
+  });
+  const next = params.get('next');
+  // Hanya path internal (cegah open redirect).
+  const target = next?.startsWith('/') && !next.startsWith('//') ? next : '/';
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -24,20 +34,68 @@ function LoginForm() {
     setPending(true);
     setError(null);
     try {
+      if (mode === 'magic') {
+        await auth.magicLink(email, `${window.location.origin}${target}`);
+        setMagicSent(email);
+        setPending(false);
+        return;
+      }
       if (mode === 'signUp') await auth.signUp(String(form.get('name') ?? ''), email, password);
       else await auth.signIn(email, password);
       await queryClient.invalidateQueries({ queryKey: ['session'] });
-      const next = params.get('next');
-      // Hanya path internal (cegah open redirect).
-      router.replace(next?.startsWith('/') && !next.startsWith('//') ? next : '/');
+      router.replace(target);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPending(false);
     }
   };
 
+  const social = async (provider: 'github' | 'google') => {
+    setPending(true);
+    setError(null);
+    try {
+      window.location.assign(await auth.social(provider, `${window.location.origin}${target}`));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setPending(false);
+    }
+  };
+
+  if (magicSent) {
+    return (
+      <div role="status" className="space-y-3 text-sm">
+        <Mail className="size-6 text-accent" />
+        <p>{t('magicSent', { email: magicSent })}</p>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground"
+          onClick={() => setMagicSent(null)}
+        >
+          {t('magicAgain')}
+        </button>
+      </div>
+    );
+  }
+
+  const providers = (['github', 'google'] as const).filter((p) => methods.data?.[p]);
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      {providers.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          {providers.map((provider) => (
+            <Button
+              key={provider}
+              type="button"
+              disabled={pending}
+              onClick={() => void social(provider)}
+            >
+              {t(`continueWith.${provider}`)}
+            </Button>
+          ))}
+          <p className="text-center text-xs text-muted-foreground">{t('or')}</p>
+        </div>
+      ) : null}
       {mode === 'signUp' ? (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="name">{t('name')}</Label>
@@ -48,31 +106,42 @@ function LoginForm() {
         <Label htmlFor="email">{t('email')}</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">{t('password')}</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          minLength={8}
-          autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
-          required
-        />
-      </div>
+      {mode === 'magic' ? null : (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="password">{t('password')}</Label>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            minLength={8}
+            autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
+            required
+          />
+        </div>
+      )}
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {t('failed', { message: error })}
         </p>
       ) : null}
       <Button type="submit" variant="primary" disabled={pending}>
-        {mode === 'signIn' ? t('signIn') : t('signUp')}
+        {mode === 'magic' ? t('sendMagic') : mode === 'signIn' ? t('signIn') : t('signUp')}
       </Button>
+      {methods.data?.magicLink && mode !== 'signUp' ? (
+        <button
+          type="button"
+          className="text-sm text-muted-foreground hover:text-foreground"
+          onClick={() => setMode(mode === 'magic' ? 'signIn' : 'magic')}
+        >
+          {mode === 'magic' ? t('usePassword') : t('useMagic')}
+        </button>
+      ) : null}
       <button
         type="button"
         className="text-sm text-muted-foreground hover:text-foreground"
-        onClick={() => setMode(mode === 'signIn' ? 'signUp' : 'signIn')}
+        onClick={() => setMode(mode === 'signUp' ? 'signIn' : 'signUp')}
       >
-        {mode === 'signIn' ? t('toSignUp') : t('toSignIn')}
+        {mode === 'signUp' ? t('toSignIn') : t('toSignUp')}
       </button>
     </form>
   );

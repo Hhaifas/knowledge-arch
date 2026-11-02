@@ -10,7 +10,9 @@ import {
 } from '@knowledge-arch/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  CircleAlert,
   Columns2,
+  Download,
   Eye,
   File,
   FilePlus,
@@ -24,6 +26,8 @@ import {
   PanelLeft,
   PanelRight,
   Rocket,
+  Search,
+  Settings,
   SquareCode,
   Sun,
 } from 'lucide-react';
@@ -46,6 +50,10 @@ export interface PaletteActions {
   toggleExplorer(): void;
   togglePanel(): void;
   build(): void;
+  search(): void;
+  showProblems(): void;
+  exportZip(): void;
+  settings(): void;
 }
 
 interface Props {
@@ -108,6 +116,10 @@ export function CommandPalette({
       <CommandList>
         <CommandEmpty>{t('empty')}</CommandEmpty>
         <CommandGroup heading={t('actions')}>
+          <CommandItem value={`search ${t('search')}`} onSelect={run(actions.search)}>
+            <Search />
+            {t('search')}
+          </CommandItem>
           <CommandItem disabled={!canWrite} onSelect={run(actions.newFile)}>
             <FilePlus />
             {t('newFile')}
@@ -126,6 +138,18 @@ export function CommandPalette({
               {t('publish', { branch })}
             </CommandItem>
           ) : null}
+          <CommandItem onSelect={run(actions.settings)}>
+            <Settings />
+            {t('settings')}
+          </CommandItem>
+          <CommandItem onSelect={run(actions.exportZip)}>
+            <Download />
+            {t('exportZip', { branch })}
+          </CommandItem>
+          <CommandItem onSelect={run(actions.showProblems)}>
+            <CircleAlert />
+            {t('problems')}
+          </CommandItem>
           <CommandItem disabled={!hasFile} onSelect={run(actions.showHistory)}>
             <History />
             {t('history')}

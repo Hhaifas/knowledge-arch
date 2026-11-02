@@ -21,7 +21,17 @@
     "toSignUp": "Belum punya akun? Daftar",
     "toSignIn": "Sudah punya akun? Masuk",
     "failed": "Gagal: {message}",
-    "signOut": "Keluar"
+    "signOut": "Keluar",
+    "magicSent": "Tautan masuk dikirim ke {email}. Buka email dan klik tautannya (berlaku 10 menit).",
+    "magicAgain": "Kirim ke email lain",
+    "sendMagic": "Kirim tautan masuk",
+    "useMagic": "Masuk tanpa kata sandi (tautan email)",
+    "usePassword": "Masuk dengan kata sandi",
+    "or": "atau dengan email",
+    "continueWith": {
+      "github": "Lanjutkan dengan GitHub",
+      "google": "Lanjutkan dengan Google"
+    }
   },
   "dashboard": {
     "title": "Workspace",
@@ -102,7 +112,22 @@
     "visualRetry": "Coba Visual lagi",
     "diffEmpty": "Tidak ada perubahan dibanding versi tersimpan.",
     "diffSaved": "Versi tersimpan",
-    "diffCurrent": "Versi saat ini"
+    "diffCurrent": "Versi saat ini",
+    "collab": {
+      "live": "Kolaborasi aktif",
+      "connecting": "Menyambung…",
+      "reconnecting": "Menyambung ulang…",
+      "unavailable": "Kolaborasi tidak tersedia",
+      "off": "Kolaborasi mati",
+      "turnOff": "Matikan kolaborasi langsung untuk file ini (simpan biasa dengan deteksi konflik)",
+      "turnOn": "Aktifkan kolaborasi langsung",
+      "peers": "{count, plural, one {# orang lain} other {# orang lain}} membuka file ini",
+      "peerViewer": "{name} (hanya baca)",
+      "external": "File diubah di luar sesi ini dan bentrok dengan edit bersama. Teks di editor belum memuat perubahan itu; bandingkan dengan versi tersimpan sebelum menyimpan.",
+      "viewDiff": "Lihat perbedaan",
+      "removed": "File ini sudah dihapus atau dipindah di branch ini. Menyimpan akan ditolak.",
+      "visualReadOnly": "Ada pengguna lain di file ini: mode Visual hanya-baca. Edit bersama di mode Source."
+    }
   },
   "conflict": {
     "title": "File sudah berubah",
@@ -152,7 +177,9 @@
     "title": "Panel samping",
     "outline": "Outline",
     "properties": "Properti",
-    "history": "Riwayat"
+    "history": "Riwayat",
+    "comments": "Komentar",
+    "problems": "Masalah"
   },
   "palette": {
     "title": "Command palette",
@@ -172,7 +199,11 @@
     "mode": "Mode {mode}",
     "branches": "Ganti branch",
     "current": "(saat ini)",
-    "files": "File"
+    "files": "File",
+    "search": "Cari di semua dokumen",
+    "problems": "Tampilkan panel Masalah",
+    "exportZip": "Export ZIP ({branch})",
+    "settings": "Pengaturan workspace"
   },
   "branches": {
     "title": "Branch",
@@ -309,6 +340,220 @@
     "adr": {
       "name": "ADR",
       "hint": "Catatan keputusan"
+    }
+  },
+  "comments": {
+    "noFile": "Pilih file untuk melihat komentarnya.",
+    "new": "Komentar baru",
+    "showResolved": "Tampilkan yang selesai",
+    "noSelection": "Komentar untuk seluruh file (tanpa seleksi teks).",
+    "placeholder": "Tulis komentar… ketik @ untuk menyebut seseorang",
+    "replyPlaceholder": "Balas… ketik @ untuk menyebut seseorang",
+    "submit": "Kirim",
+    "reply": "Balas",
+    "cancel": "Batal",
+    "resolve": "Selesai",
+    "reopen": "Buka lagi",
+    "delete": "Hapus komentar",
+    "confirmDelete": "Hapus thread ini beserta semua balasannya?",
+    "confirmDeleteReply": "Hapus balasan ini?",
+    "loading": "Memuat komentar…",
+    "empty": "Belum ada komentar di file ini.",
+    "allResolved": "Semua thread sudah selesai.",
+    "jump": "Lompat ke teks di editor",
+    "detached": "Teks yang dikomentari sudah berubah (semula baris {line}).",
+    "deletedUser": "Pengguna dihapus",
+    "mentionList": "Sebut member",
+    "error": "Gagal: {message}",
+    "hint": "Pilih teks di editor Source atau Split, lalu klik \"Komentar baru\" untuk berkomentar pada bagian itu. Komentar tidak mengubah isi file."
+  },
+  "mentions": {
+    "title": "{count, plural, =0 {Mention} other {Mention (# belum selesai)}}",
+    "heading": "Menyebut Anda",
+    "empty": "Tidak ada mention di thread yang belum selesai.",
+    "from": "{name} · {when}"
+  },
+  "search": {
+    "title": "Cari di dokumen",
+    "placeholder": "Cari teks di semua dokumen…",
+    "folder": "Folder",
+    "tag": "Tag",
+    "author": "Author",
+    "allFolders": "Semua folder",
+    "allTags": "Semua tag",
+    "allAuthors": "Semua author",
+    "results": "Hasil pencarian",
+    "hint": "Ketik kata kunci, atau pilih filter. Enter membuka hasil yang dipilih.",
+    "empty": "Tidak ada dokumen yang cocok."
+  },
+  "problems": {
+    "onlyCurrent": "Hanya file ini",
+    "loading": "Memeriksa dokumen…",
+    "error": "Gagal memeriksa: {message}",
+    "none": "Tidak ada masalah.",
+    "savedOnly": "Diperiksa dari versi tersimpan di branch ini; simpan untuk memperbarui.",
+    "code": {
+      "mdx_syntax": "Sintaks MDX",
+      "broken_link": "Tautan rusak",
+      "broken_anchor": "Anchor",
+      "missing_image": "Gambar hilang",
+      "invalid_frontmatter": "Frontmatter",
+      "invalid_category": "_category_.json",
+      "invalid_site_config": "Konfigurasi situs"
+    }
+  },
+  "import": {
+    "open": "Impor",
+    "title": "Impor workspace",
+    "description": "Buat workspace baru dari ZIP atau repo GitHub publik. Hanya isi terbaru yang diimpor (tanpa riwayat Git).",
+    "source": {
+      "zip": "ZIP",
+      "github": "Repo GitHub"
+    },
+    "name": "Nama workspace",
+    "file": "Berkas ZIP (maks. 50 MB)",
+    "url": "URL repo GitHub",
+    "ref": "Branch atau tag (opsional)",
+    "subdir": "Subfolder (opsional)",
+    "subdirHint": "Hanya impor folder ini sebagai root workspace, mis. \"website\". Bila tidak ada folder docs/, semua file ditaruh di bawah docs/.",
+    "submit": "Impor",
+    "running": "Mengimpor…",
+    "cancel": "Batal",
+    "done": "{count} file diimpor{skipped, plural, =0 {} other {, # dilewati}}.",
+    "movedIntoDocs": "File ditaruh di bawah docs/.",
+    "error": {
+      "invalid_zip": "Berkas bukan ZIP yang valid.",
+      "invalid_url": "Gunakan URL https://github.com/<pemilik>/<repo>.",
+      "invalid_ref": "Nama branch atau tag tidak valid.",
+      "empty": "Tidak ada file yang bisa diimpor.",
+      "subdir_not_found": "Subfolder tidak ditemukan.",
+      "clone_failed": "Repo tidak bisa diklon (pastikan publik dan branch benar).",
+      "too_large": "Isi impor terlalu besar.",
+      "too_many_files": "Terlalu banyak file (maks. 5000).",
+      "payload_too_large": "Berkas ZIP terlalu besar."
+    }
+  },
+  "settings": {
+    "title": "Pengaturan",
+    "back": "Kembali ke editor",
+    "loading": "Memuat…",
+    "export": "Export ZIP",
+    "section": {
+      "site": "Situs",
+      "members": "Member",
+      "tokens": "Token API",
+      "remote": "Remote Git"
+    },
+    "site": {
+      "loading": "Memuat konfigurasi…",
+      "invalidFile": "knowledge-arch.config.json saat ini tidak valid dan diabaikan reader. Menyimpan dari form ini akan menggantinya.",
+      "general": "Umum",
+      "generalHint": "Judul dan domain situs dokumentasi (reader).",
+      "title": "Judul situs",
+      "domain": "Domain publik",
+      "tagline": "Tagline",
+      "navbar": "Navbar",
+      "navbarTitle": "Judul di navbar",
+      "linkHint": "Tautan: https://, mailto:, atau path di situs seperti /panduan.",
+      "label": "Label",
+      "href": "Tautan",
+      "position": "Posisi",
+      "left": "Kiri",
+      "right": "Kanan",
+      "up": "Naikkan",
+      "down": "Turunkan",
+      "remove": "Hapus tautan",
+      "addLink": "Tambah tautan",
+      "footer": "Footer",
+      "copyright": "Teks hak cipta",
+      "style": "Gaya",
+      "light": "Terang",
+      "dark": "Gelap",
+      "groupTitle": "Judul kolom",
+      "removeGroup": "Hapus kolom",
+      "addGroup": "Tambah kolom tautan",
+      "sidebar": "Sidebar",
+      "hideable": "Sidebar bisa disembunyikan pembaca",
+      "autoCollapseCategories": "Tutup kategori lain saat satu dibuka",
+      "commitHint": "Disimpan sebagai commit knowledge-arch.config.json di branch main; tampil di reader pada build berikutnya.",
+      "save": "Simpan pengaturan situs",
+      "saved": "Pengaturan situs tersimpan.",
+      "saveFailed": "Gagal menyimpan: {message}"
+    },
+    "members": {
+      "add": "Tambah member",
+      "addHint": "Pengguna harus sudah mendaftar di Studio.",
+      "email": "Email",
+      "role": "Peran",
+      "addButton": "Tambah",
+      "added": "Member ditambahkan.",
+      "title": "Member",
+      "you": "Anda",
+      "roleOf": "Peran {name}",
+      "remove": "Keluarkan {name}",
+      "leave": "Keluar dari workspace",
+      "confirmRemove": "Keluarkan {name} dari workspace?",
+      "confirmLeave": "Keluar dari workspace ini?",
+      "userNotFound": "Tidak ada pengguna dengan email itu.",
+      "exists": "Pengguna itu sudah menjadi member.",
+      "lastOwner": "Workspace harus punya minimal satu Owner.",
+      "ownerOnly": "Hanya Owner yang bisa memberi atau mencabut peran Owner."
+    },
+    "tokens": {
+      "create": "Buat token",
+      "createHint": "Untuk otomasi (CI, skrip): Authorization: Bearer <token>. Hanya berlaku di workspace ini, atas nama Anda, dan tidak bisa mengelola token atau member.",
+      "name": "Nama token",
+      "role": "Peran",
+      "expires": "Kedaluwarsa",
+      "days": "{count} hari",
+      "never": "Tidak pernah",
+      "createButton": "Buat token",
+      "copyOnce": "Salin token sekarang. Token ini tidak akan ditampilkan lagi.",
+      "copy": "Salin",
+      "copied": "Token disalin.",
+      "title": "Token aktif",
+      "empty": "Belum ada token.",
+      "expiresAt": "kedaluwarsa {date}",
+      "lastUsed": "terakhir dipakai {date}",
+      "revoke": "Cabut",
+      "confirmRevoke": "Cabut token \"{name}\"? Otomasi yang memakainya akan berhenti."
+    },
+    "remote": {
+      "title": "Remote Git",
+      "hint": "Sinkronkan workspace dengan repo GitHub/GitLab (HTTPS). Push tidak pernah memaksa (force); pull menggabungkan perubahan atau berhenti bila bentrok.",
+      "url": "URL repo (https)",
+      "branch": "Branch",
+      "token": "Token akses",
+      "tokenPlaceholder": "Mis. GitHub personal access token",
+      "tokenKept": "Token tersimpan (kosongkan untuk tetap memakai)",
+      "tokenHint": "Disimpan terenkripsi di server dan tidak pernah ditampilkan lagi. Kosong untuk repo publik (pull saja).",
+      "removeToken": "Hapus token",
+      "delete": "Hapus remote",
+      "confirmDelete": "Hapus konfigurasi remote? Repo lokal tidak berubah.",
+      "save": "Simpan remote",
+      "saved": "Remote tersimpan.",
+      "sync": "Sinkronisasi",
+      "last": "Pull terakhir: {pull} · Push terakhir: {push}",
+      "status": "Lokal {ahead} commit di depan, {behind} commit di belakang remote.",
+      "remoteEmpty": "Branch belum ada di remote; push untuk membuatnya.",
+      "check": "Cek status",
+      "pull": "Tarik (pull)",
+      "push": "Dorong (push)",
+      "done": {
+        "pushed": "Berhasil push ke remote.",
+        "fast_forward": "Perubahan remote ditarik.",
+        "merged": "Perubahan remote digabung (commit merge).",
+        "up_to_date": "Sudah sama dengan remote.",
+        "remote_empty": "Remote belum punya branch ini."
+      },
+      "error": {
+        "merge_conflict": "Bentrok dengan remote pada: {paths}. Tidak ada yang diubah; samakan file itu lalu tarik lagi.",
+        "push_rejected": "Remote punya commit yang belum ditarik. Tarik dulu, lalu push.",
+        "unsafe_remote": "Isi remote ditolak (symlink, submodule, atau path tidak aman).",
+        "remote_failed": "Remote tidak bisa dihubungi atau menolak akses.",
+        "invalid_remote_url": "URL remote tidak diizinkan.",
+        "remote_token_unreadable": "Token tersimpan tidak bisa dibuka (secret server berubah); isi ulang token."
+      }
     }
   }
 }

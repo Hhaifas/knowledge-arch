@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type AnyPgColumn,
   boolean,
   index,
   jsonb,
@@ -153,5 +154,64 @@ export const auditLog = pgTable(
   },
   (t) => [index('audit_log_workspace_created_idx').on(t.workspaceId, t.createdAt)],
 );
+
+/** Jangkar komentar inline: kutipan teks + konteks (gaya W3C TextQuoteSelector) + baris. */
+export interface CommentAnchor {
+  quote: string;
+  prefix: string;
+  suffix: string;
+  /** Baris (mulai 1) saat komentar dibuat; cadangan bila kutipan tidak ditemukan lagi. */
+  line: number;
+}
+
+/**
+ * Komentar per file (Fase 5). Disimpan di DB, bukan di dokumen: berkomentar tidak pernah
+ * mengubah isi file di Git. Balasan menunjuk ke komentar akar lewat `parentId`.
+ */
+export const comment = pgTable(
+  'comment',
+  {
+    id: uuid('id').primaryKey().$defaultFn(randomUUID),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    /** Branch tempat komentar dibuat (informasi; daftar komentar per path lintas branch). */
+    branch: text('branch').notNull(),
+    path: text('path').notNull(),
+    parentId: uuid('parent_id').references((): AnyPgColumn => comment.id, {
+      onDelete: 'cascade',
+    }),
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    anchor: jsonb('anchor').$type<CommentAnchor>(),
+    /** ID user yang di-mention (sudah divalidasi sebagai member saat disimpan). */
+    mentions: jsonb('mentions').$type<string[]>().notNull().default([]),
+    resolvedAt: timestamptz('resolved_at'),
+    resolvedBy: text('resolved_by'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('comment_workspace_path_idx').on(t.workspaceId, t.path),
+    index('comment_parent_idx').on(t.parentId),
+  ],
+);
+
+/**
+ * Remote Git opsional per workspace (Fase 5, D-042). Token akses disimpan terenkripsi
+ * (AES-256-GCM, kunci dari BETTER_AUTH_SECRET), tidak pernah dikirim balik ke klien.
+ */
+export const workspaceRemote = pgTable('workspace_remote', {
+  workspaceId: uuid('workspace_id')
+    .primaryKey()
+    .references(() => workspace.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  branch: text('branch').notNull().default('main'),
+  tokenEncrypted: text('token_encrypted'),
+  lastPullAt: timestamptz('last_pull_at'),
+  lastPushAt: timestamptz('last_push_at'),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});
 
 export const authSchema = { user, session, account, verification };

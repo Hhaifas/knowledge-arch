@@ -128,6 +128,92 @@ export interface Asset {
   contentType: string;
 }
 
+export interface Member {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  createdAt: string;
+}
+
+export interface CommentAnchor {
+  quote: string;
+  prefix: string;
+  suffix: string;
+  line: number;
+}
+
+export interface Comment {
+  id: string;
+  path: string;
+  branch: string;
+  parentId: string | null;
+  author: { id: string; name: string } | null;
+  body: string;
+  anchor: CommentAnchor | null;
+  mentions: string[];
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Mention {
+  workspaceId: string;
+  workspaceName: string;
+  comment: Comment;
+}
+
+export interface SearchHit {
+  path: string;
+  title: string;
+  tags: string[];
+  lastAuthor: string | null;
+  score: number;
+  snippet: { text: string; line: number; highlights: [number, number][] } | null;
+}
+
+export interface SearchResult {
+  commit: string;
+  hits: SearchHit[];
+  facets: { tags: string[]; authors: string[]; folders: string[] };
+}
+
+export interface Problem {
+  path: string;
+  line: number;
+  severity: 'error' | 'warning';
+  code:
+    | 'mdx_syntax'
+    | 'broken_link'
+    | 'broken_anchor'
+    | 'missing_image'
+    | 'invalid_frontmatter'
+    | 'invalid_category'
+    | 'invalid_site_config';
+  message: string;
+  target?: string;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  role: 'admin' | 'editor' | 'viewer';
+  createdBy: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface RemoteConfig {
+  configured: boolean;
+  url: string | null;
+  branch: string;
+  hasToken: boolean;
+  lastPullAt: string | null;
+  lastPushAt: string | null;
+}
+
 export const DEFAULT_BRANCH = 'main';
 
 const q = (params: Record<string, string | number | undefined>) => {
@@ -152,7 +238,14 @@ export const api = {
   writeFile: (
     id: string,
     path: string,
-    input: { content: string; baseSha: string | null; message?: string; branch?: string },
+    input: {
+      content: string;
+      baseSha: string | null;
+      message?: string;
+      branch?: string;
+      /** ID sesi kolaborasi yang menyimpan (D-039). */
+      collabSession?: string;
+    },
   ) => request<WriteResult>('PUT', ws(id, `/files/${encodePath(path)}`), input),
   deleteEntry: (id: string, path: string, baseSha: string, branch = DEFAULT_BRANCH) =>
     request<WriteResult>('DELETE', ws(id, `/files/${encodePath(path)}${q({ baseSha, branch })}`)),
@@ -203,6 +296,94 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, (data ?? {}) as ApiError['body']);
     return data as Asset;
   },
+  members: (id: string) => request<{ members: Member[] }>('GET', ws(id, '/members')),
+  addMember: (id: string, input: { email: string; role: Role }) =>
+    request<Member>('POST', ws(id, '/members'), input),
+  updateMember: (id: string, userId: string, role: Role) =>
+    request<Member>('PATCH', ws(id, `/members/${encodeURIComponent(userId)}`), { role }),
+  removeMember: (id: string, userId: string) =>
+    request<{ removed: true }>('DELETE', ws(id, `/members/${encodeURIComponent(userId)}`)),
+  comments: (id: string, path: string) =>
+    request<{ comments: Comment[] }>('GET', ws(id, `/comments${q({ path })}`)),
+  createComment: (
+    id: string,
+    input: {
+      path: string;
+      branch: string;
+      body: string;
+      anchor?: CommentAnchor;
+      parentId?: string;
+    },
+  ) => request<Comment>('POST', ws(id, '/comments'), input),
+  updateComment: (id: string, commentId: string, input: { body?: string; resolved?: boolean }) =>
+    request<Comment>('PATCH', ws(id, `/comments/${commentId}`), input),
+  deleteComment: (id: string, commentId: string) =>
+    request<{ deleted: true }>('DELETE', ws(id, `/comments/${commentId}`)),
+  mentions: () => request<{ mentions: Mention[] }>('GET', '/me/mentions'),
+  search: (
+    id: string,
+    input: {
+      q: string;
+      ref: string;
+      folder?: string;
+      tag?: string;
+      author?: string;
+      limit?: number;
+    },
+  ) => request<SearchResult>('GET', ws(id, `/search${q(input)}`)),
+  problems: (id: string, ref: string) =>
+    request<{ commit: string; problems: Problem[] }>('GET', ws(id, `/problems${q({ ref })}`)),
+  importWorkspace: async (form: FormData) => {
+    const res = await fetch('/api/workspaces/import', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: form,
+    });
+    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(res.status, (data ?? {}) as ApiError['body']);
+    return data as {
+      workspace: Workspace;
+      fileCount: number;
+      movedIntoDocs: boolean;
+      skipped: { path: string; reason: string }[];
+    };
+  },
+  /** URL unduhan ZIP (export); dipakai sebagai tautan biasa agar browser mengunduh. */
+  exportUrl: (id: string, ref = DEFAULT_BRANCH) => `/api${ws(id, `/export${q({ ref })}`)}`,
+  siteConfig: (id: string, ref = DEFAULT_BRANCH) =>
+    request<{ config: Record<string, unknown> | null; sha: string | null; error: string | null }>(
+      'GET',
+      ws(id, `/site-config${q({ ref })}`),
+    ),
+  saveSiteConfig: (
+    id: string,
+    input: { config: unknown; baseSha: string | null; branch?: string },
+  ) => request<{ commit: string; sha: string | null }>('PUT', ws(id, '/site-config'), input),
+  tokens: (id: string) => request<{ tokens: ApiToken[] }>('GET', ws(id, '/tokens')),
+  createToken: (
+    id: string,
+    input: { name: string; role: ApiToken['role']; expiresInDays: number | null },
+  ) => request<{ token: string; info: ApiToken }>('POST', ws(id, '/tokens'), input),
+  revokeToken: (id: string, tokenId: string) =>
+    request<{ revoked: true }>('DELETE', ws(id, `/tokens/${tokenId}`)),
+  remote: (id: string) => request<RemoteConfig>('GET', ws(id, '/remote')),
+  saveRemote: (id: string, input: { url: string; branch: string; token?: string | null }) =>
+    request<RemoteConfig>('PUT', ws(id, '/remote'), input),
+  deleteRemote: (id: string) => request<RemoteConfig>('DELETE', ws(id, '/remote')),
+  remoteStatus: (id: string) =>
+    request<{
+      branch: string;
+      local: string;
+      remote: string | null;
+      ahead: number;
+      behind: number;
+    }>('POST', ws(id, '/remote/status'), {}),
+  remoteSync: (id: string, action: 'pull' | 'push') =>
+    request<{ branch: string; commit: string; status: string }>(
+      'POST',
+      ws(id, `/remote/${action}`),
+      {},
+    ),
   requestBuild: (id: string) => request<BuildStatus>('POST', ws(id, '/build')),
   buildStatus: (id: string) => request<BuildStatus>('GET', ws(id, '/build/status')),
 };

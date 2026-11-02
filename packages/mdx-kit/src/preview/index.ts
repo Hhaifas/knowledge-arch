@@ -1,22 +1,12 @@
-import { compile, evaluate, type CompileOptions, type EvaluateOptions } from '@mdx-js/mdx';
+import { evaluate, type EvaluateOptions } from '@mdx-js/mdx';
 import type { MDXContent } from 'mdx/types';
 import * as runtime from 'react/jsx-runtime';
-import rehypeRaw from 'rehype-raw';
-import remarkDirective from 'remark-directive';
-import remarkFrontmatter from 'remark-frontmatter';
-import remarkGfm from 'remark-gfm';
 import { Card, Cards } from '../components/Cards';
 import { Steps } from '../components/Steps';
 import type { DocFormat } from '../format';
-import { rehypePlugins, remarkImportAllowlist, remarkPlugins } from '../plugins';
+import { pipeline } from '../lint';
 import { Admonition, TabItem, Tabs } from './components';
-import {
-  normalizeLegacyAdmonitionTitles,
-  rehypeSourceLines,
-  remarkAdmonitions,
-  remarkDropFrontmatter,
-  remarkPreviewImports,
-} from './plugins';
+import { normalizeLegacyAdmonitionTitles, remarkPreviewImports } from './plugins';
 
 export { Admonition, TabItem, Tabs } from './components';
 export { normalizeLegacyAdmonitionTitles } from './plugins';
@@ -35,38 +25,6 @@ export const previewComponents = {
   Steps,
 };
 
-// Elemen MDX yang harus dilewatkan rehype-raw tanpa diubah (format md tidak memakainya,
-// tetapi aman disebut).
-const passThrough = [
-  'mdxjsEsm',
-  'mdxFlowExpression',
-  'mdxJsxFlowElement',
-  'mdxJsxTextElement',
-  'mdxTextExpression',
-];
-
-type Plugins = NonNullable<CompileOptions['remarkPlugins']>;
-
-function pipeline(format: DocFormat): {
-  format: DocFormat;
-  remarkPlugins: Plugins;
-  rehypePlugins: Plugins;
-} {
-  const rehype: Plugins = format === 'md' ? [[rehypeRaw, { passThrough }]] : [];
-  return {
-    format,
-    remarkPlugins: [
-      remarkFrontmatter,
-      remarkDropFrontmatter,
-      remarkGfm,
-      remarkDirective,
-      remarkAdmonitions,
-      ...remarkPlugins,
-    ],
-    rehypePlugins: [...rehype, ...rehypePlugins, rehypeSourceLines],
-  };
-}
-
 /**
  * Kompilasi + evaluasi dokumen menjadi komponen React. MDX adalah kode: fungsi ini hanya
  * boleh dipanggil di dalam iframe sandbox (preview studio), bukan di halaman utama.
@@ -81,32 +39,4 @@ export async function renderPreview(source: string, format: DocFormat): Promise<
   return Content;
 }
 
-export interface MdxDiagnostic {
-  line: number;
-  column: number;
-  message: string;
-}
-
-/**
- * Lint dasar untuk editor source: error sintaks MDX/Markdown dan import di luar allowlist.
- * Tidak mengeksekusi kode dokumen (hanya kompilasi).
- */
-export async function lintDocument(source: string, format: DocFormat): Promise<MdxDiagnostic[]> {
-  const options = pipeline(format);
-  try {
-    await compile(normalizeLegacyAdmonitionTitles(source), {
-      ...options,
-      remarkPlugins: [...options.remarkPlugins, remarkImportAllowlist],
-    });
-    return [];
-  } catch (error) {
-    const e = error as { line?: number; column?: number; reason?: string; message?: string };
-    return [
-      {
-        line: e.line ?? 1,
-        column: e.column ?? 1,
-        message: e.reason ?? e.message ?? String(error),
-      },
-    ];
-  }
-}
+export { lintDocument, type MdxDiagnostic } from '../lint';

@@ -8,12 +8,15 @@ import {
   remarkImportAllowlist,
   remarkPlugins,
 } from '@knowledge-arch/mdx-kit/plugins';
+import { toDocusaurusOverrides } from '@knowledge-arch/mdx-kit/site-config';
 import { stripMdxComments } from '@knowledge-arch/mdx-kit/text';
 import { themes as prismThemes } from 'prism-react-renderer';
-import { loadRootEnv, resolveWorkspace } from './workspace';
+import { loadRootEnv, loadSiteConfig, resolveWorkspace } from './workspace';
 
 loadRootEnv();
 const workspace = resolveWorkspace();
+// Konfigurasi situs per workspace (Settings studio); hanya data, tidak pernah dieksekusi.
+const site = toDocusaurusOverrides(loadSiteConfig(workspace.root));
 const workspaceStatic = path.join(workspace.root, 'static');
 // Docusaurus Faster (rspack + swc) aktif kecuali DOCUSAURUS_FASTER=false (D-025).
 // Cache persisten rspack (eksperimental) dimatikan: cache yang basi membuat build gagal
@@ -34,9 +37,9 @@ const faster =
       };
 
 const config: Config = {
-  title: 'knowledge-arch',
-  tagline: 'Dokumentasi berbasis Git',
-  url: process.env.READER_URL ?? 'http://localhost:3001',
+  title: site.title ?? 'knowledge-arch',
+  tagline: site.tagline ?? 'Dokumentasi berbasis Git',
+  url: site.url ?? process.env.READER_URL ?? 'http://localhost:3001',
   baseUrl: '/',
   favicon: 'img/favicon.svg',
   // Konten berasal dari pengguna: tautan rusak dilaporkan, tidak menggagalkan build.
@@ -117,17 +120,20 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     docs: {
-      sidebar: { hideable: true, autoCollapseCategories: false },
+      sidebar: { hideable: true, autoCollapseCategories: false, ...site.sidebar },
     },
     tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 4 },
     navbar: {
-      title: 'knowledge-arch',
+      title: site.navbar?.title ?? site.title ?? 'knowledge-arch',
       logo: { alt: '', src: 'img/favicon.svg', width: 24, height: 24 },
       hideOnScroll: false,
+      items: site.navbar?.items ?? [],
     },
     footer: {
-      style: 'light',
-      copyright: `© ${new Date().getFullYear()} knowledge-arch`,
+      style: site.footer?.style ?? 'light',
+      copyright:
+        site.footer?.copyright ?? `© ${new Date().getFullYear()} ${site.title ?? 'knowledge-arch'}`,
+      links: site.footer?.links ?? [],
     },
     prism: {
       theme: prismThemes.github,

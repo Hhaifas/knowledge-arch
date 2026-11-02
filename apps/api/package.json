@@ -15,22 +15,34 @@
   "devDependencies": {
     "@knowledge-arch/config": "workspace:*",
     "@types/node": "^24.19.2",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "y-websocket": "^3.1.0"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.12",
     "@hono/node-server": "^2.1.5",
     "@hono/zod-openapi": "^1.6.3",
+    "@knowledge-arch/mdx-kit": "workspace:*",
+    "@orama/orama": "^3.1.18",
     "@scalar/hono-api-reference": "^0.12.14",
     "better-auth": "^1.7.14",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.3",
     "hono": "^4.13.14",
+    "lib0": "^0.2.119",
+    "nodemailer": "^10.3.1",
     "pg": "^8.23.1",
     "simple-git": "^4.0.2",
+    "ws": "^8.22.1",
+    "y-protocols": "^1.0.7",
+    "yaml": "^2.9.1",
+    "yjs": "^13.6.33",
     "zod": "^4.6.7"
   }
 }

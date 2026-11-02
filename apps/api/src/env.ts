@@ -27,6 +27,14 @@ const envSchema = z
     BETTER_AUTH_URL: z.url().default('http://localhost:4000'),
     /** Percayai X-Forwarded-For (aktifkan hanya di belakang proxy tepercaya). */
     TRUST_PROXY: booleanFlag('false'),
+    /** SMTP untuk magic link, mis. smtp://user:pass@host:587. Kosong = log (dev) / nonaktif (prod). */
+    SMTP_URL: z.string().optional(),
+    MAIL_FROM: z.string().default('knowledge-arch <no-reply@knowledge-arch.local>'),
+    /** OAuth; provider aktif hanya bila ID dan secret diisi. */
+    GITHUB_CLIENT_ID: z.string().optional(),
+    GITHUB_CLIENT_SECRET: z.string().optional(),
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
     AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(30),
     /** Folder apps/reader yang dipakai antrean build (D-006). */
@@ -40,6 +48,12 @@ const envSchema = z
       .int()
       .positive()
       .default(5 * 1024 * 1024),
+    /** Batas ukuran ZIP yang diunggah untuk impor workspace (byte). */
+    IMPORT_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(50 * 1024 * 1024),
     BUILD_DEBOUNCE_MS: z.coerce.number().int().min(0).default(3000),
     BUILD_TIMEOUT_MS: z.coerce
       .number()
@@ -49,6 +63,24 @@ const envSchema = z
     BUILD_MAX_MEMORY_MB: z.coerce.number().int().min(256).default(1536),
     /** Worker thread SSG per build antrean; kecil agar mesin dev tidak kehabisan memori (D-038). */
     BUILD_SSG_WORKERS: z.coerce.number().int().min(1).max(16).default(2),
+    /**
+     * Build hanya untuk workspace yang disetujui operator (SPEC 8). Kosong = aktif di produksi,
+     * mati di dev/test.
+     */
+    BUILD_REQUIRE_APPROVAL: z
+      .enum(['true', 'false', '1', '0'])
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v === 'true' || v === '1')),
+    /** ID workspace yang disetujui (dipisah koma) bila BUILD_REQUIRE_APPROVAL=true. */
+    BUILD_APPROVED_WORKSPACES: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
     /** Docusaurus Faster (rspack + swc) untuk build antrean (D-025). */
     DOCUSAURUS_FASTER: booleanFlag('true'),
   })
@@ -64,6 +96,7 @@ const envSchema = z
     const dataDir = path.resolve(env.DATA_DIR);
     return {
       ...env,
+      BUILD_REQUIRE_APPROVAL: env.BUILD_REQUIRE_APPROVAL ?? env.NODE_ENV === 'production',
       DATA_DIR: dataDir,
       READER_DIR: path.resolve(env.READER_DIR),
       DATABASE_URL: env.DATABASE_URL || `pglite://${path.join(dataDir, 'db')}`,

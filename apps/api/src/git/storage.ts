@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,6 +16,7 @@ import {
   type FileChange,
   type Head,
   type HistoryEntry,
+  type RemoteTarget,
   type TreeEntry,
 } from './repo.ts';
 
@@ -34,6 +36,17 @@ export interface BranchInfo {
   behind: number;
 }
 
+/**
+ * Head sebuah branch berubah karena commit lewat storage ini. `tag` diteruskan apa adanya
+ * dari pemanggil (mis. ID sesi kolaborasi yang menyimpan, D-039).
+ */
+export interface CommitEvent {
+  workspaceId: string;
+  branch: string;
+  commit: string;
+  tag?: string;
+}
+
 export interface WriteResult extends CommitResult {
   path: string;
   /** SHA blob baru (dipakai klien sebagai baseSha berikutnya); null untuk hapus. */
@@ -47,6 +60,8 @@ export interface WriteResult extends CommitResult {
  */
 export class WorkspaceStorage {
   readonly #locks = new KeyedMutex();
+  /** `commit` dipancarkan di dalam kunci tulis; listener harus cepat dan tidak melempar. */
+  readonly events = new EventEmitter<{ commit: [CommitEvent] }>();
 
   constructor(readonly dataDir: string) {}
 
@@ -128,6 +143,25 @@ export class WorkspaceStorage {
     return { commit, path: safePath, sha: entry.sha, content: await repo.readBlob(entry.sha) };
   }
 
+  /** Isi banyak blob sekaligus (per SHA blob). */
+  async readBlobs(workspaceId: string, shas: string[]): Promise<Map<string, Buffer>> {
+    return this.#repo(workspaceId).readBlobs(shas);
+  }
+
+  async fileAuthors(workspaceId: string, commit: string) {
+    return this.#repo(workspaceId).fileAuthors(commit);
+  }
+
+  /** ZIP isi workspace pada sebuah ref (export). */
+  async exportZip(
+    workspaceId: string,
+    ref: string,
+  ): Promise<{ commit: string; stream: NodeJS.ReadableStream }> {
+    const repo = this.#repo(workspaceId);
+    const commit = await repo.resolveRef(ref);
+    return { commit, stream: repo.archiveZip(commit) };
+  }
+
   async headCommit(workspaceId: string, branch: string): Promise<string> {
     return this.#repo(workspaceId).resolveRef(assertBranchName(branch));
   }
@@ -149,10 +183,11 @@ export class WorkspaceStorage {
       baseSha: string | null;
       message: string;
       author: Author;
+      tag?: string;
     },
   ): Promise<WriteResult> {
     const safePath = normalizeWorkspacePath(input.path);
-    return this.#mutate(workspaceId, input.branch, async (repo, head) => {
+    const write = async (repo: WorkspaceRepo, head: Head) => {
       const entries = await repo.entriesAt(head.commit, [...ancestors(safePath), safePath]);
       assertNoFileAncestor(entries, safePath);
       const current = entries.get(safePath);
@@ -169,7 +204,8 @@ export class WorkspaceStorage {
         author: input.author,
       });
       return { ...result, path: safePath, sha: result.blobs.get(safePath) ?? null };
-    });
+    };
+    return this.#mutate(workspaceId, input.branch, write, input.tag);
   }
 
   async deleteFile(
@@ -482,6 +518,7 @@ export class WorkspaceStorage {
         author: input.author,
       });
       await repo.updateBranch(DEFAULT_BRANCH, commit, main, `publish ${name}`);
+      this.#emit({ workspaceId, branch: DEFAULT_BRANCH, commit });
       await syncWorktree(this.paths(workspaceId).worktree).catch((error: unknown) => {
         console.error(`Gagal sinkron worktree ${workspaceId}:`, error);
       });
@@ -497,16 +534,100 @@ export class WorkspaceStorage {
     });
   }
 
+  /** Ambil branch dari remote dan hitung selisihnya dengan branch lokal (tanpa mengubah apa pun). */
+  async remoteStatus(
+    workspaceId: string,
+    remote: RemoteTarget,
+    branch: string,
+  ): Promise<{ local: string; remote: string | null; ahead: number; behind: number }> {
+    const repo = this.#repo(workspaceId);
+    const remoteSha = await repo.fetchRemote(remote, branch);
+    const local = await repo.resolveRef(assertBranchName(branch));
+    if (!remoteSha) return { local, remote: null, ahead: 0, behind: 0 };
+    return {
+      local,
+      remote: remoteSha,
+      ahead: await repo.countCommits(remoteSha, local),
+      behind: await repo.countCommits(local, remoteSha),
+    };
+  }
+
+  /**
+   * Tarik perubahan remote ke branch lokal: fast-forward bila bisa, selain itu commit merge
+   * (`merge-tree`, seperti publish). Konflik → MergeConflictError, branch lokal tidak berubah.
+   * Isi remote divalidasi dulu: symlink, submodule, dan path yang ditolak path-safety tidak
+   * pernah masuk (worktree reader akan men-checkout-nya).
+   */
+  async pullRemote(
+    workspaceId: string,
+    input: { remote: RemoteTarget; branch: string; author: Author },
+  ): Promise<{
+    status: 'remote_empty' | 'up_to_date' | 'fast_forward' | 'merged';
+    commit: string;
+  }> {
+    const branch = assertBranchName(input.branch);
+    const repo = this.#repo(workspaceId);
+    // Jaringan di luar kunci tulis: simpan biasa tidak ikut tertahan selama fetch.
+    const remoteSha = await repo.fetchRemote(input.remote, branch);
+    return this.#locks.runExclusive(workspaceId, async () => {
+      const local = await repo.resolveRef(branch);
+      if (!remoteSha) return { status: 'remote_empty' as const, commit: local };
+      if ((await repo.mergeBase(remoteSha, local)) === remoteSha) {
+        return { status: 'up_to_date' as const, commit: local };
+      }
+      await assertSafeTree(repo, remoteSha);
+      let commit = remoteSha;
+      let status: 'fast_forward' | 'merged' = 'fast_forward';
+      if ((await repo.mergeBase(local, remoteSha)) !== local) {
+        const merged = await repo.mergeTrees(local, remoteSha);
+        if (!merged.clean) throw new MergeConflictError(merged.conflicts);
+        commit = await repo.commitTree({
+          tree: merged.tree,
+          parents: [local, remoteSha],
+          message: `Merge remote ${branch}`,
+          author: input.author,
+        });
+        status = 'merged';
+      }
+      await repo.updateBranch(branch, commit, local, `pull remote ${branch}`);
+      this.#emit({ workspaceId, branch, commit });
+      if (branch === DEFAULT_BRANCH) {
+        await syncWorktree(this.paths(workspaceId).worktree).catch((error: unknown) => {
+          console.error(`Gagal sinkron worktree ${workspaceId}:`, error);
+        });
+      }
+      return { status, commit };
+    });
+  }
+
+  /** Push branch ke remote tanpa force. Ditolak (remote punya commit lain) → push_rejected. */
+  async pushRemote(
+    workspaceId: string,
+    input: { remote: RemoteTarget; branch: string },
+  ): Promise<{ commit: string }> {
+    const branch = assertBranchName(input.branch);
+    const repo = this.#repo(workspaceId);
+    const commit = await repo.resolveRef(branch);
+    if (!(await repo.pushRemote(input.remote, branch))) {
+      throw new StorageError('push_rejected', 'Remote punya commit yang belum ditarik; tarik dulu');
+    }
+    return { commit };
+  }
+
   async #mutate<T extends CommitResult>(
     workspaceId: string,
     branch: string,
     task: (repo: WorkspaceRepo, head: Head) => Promise<T>,
+    tag?: string,
   ): Promise<T> {
     assertBranchName(branch);
     const repo = this.#repo(workspaceId);
     return this.#locks.runExclusive(workspaceId, async () => {
       const head = await repo.resolveHead(branch);
       const result = await task(repo, head);
+      if (result.changed) {
+        this.#emit({ workspaceId, branch, commit: result.commit, ...(tag && { tag }) });
+      }
       if (result.changed && branch === DEFAULT_BRANCH) {
         // Worktree hanya turunan dari repo: gagal sinkron tidak membatalkan commit.
         await syncWorktree(this.paths(workspaceId).worktree).catch((error: unknown) => {
@@ -517,12 +638,35 @@ export class WorkspaceStorage {
     });
   }
 
+  #emit(event: CommitEvent): void {
+    try {
+      this.events.emit('commit', event);
+    } catch (error) {
+      console.error('Listener commit gagal:', error);
+    }
+  }
+
   #repo(workspaceId: string): WorkspaceRepo {
     const { gitDir } = this.paths(workspaceId);
     if (!existsSync(gitDir)) {
       throw new StorageError('workspace_not_found', `Workspace tidak ditemukan: ${workspaceId}`);
     }
     return new WorkspaceRepo(gitDir);
+  }
+}
+
+/** Tolak tree yang memuat symlink (120000), submodule (160000), atau path tidak aman. */
+async function assertSafeTree(repo: WorkspaceRepo, commit: string): Promise<void> {
+  const [special] = await repo.specialEntries(commit);
+  if (special) {
+    throw new StorageError('unsafe_remote', `Symlink/submodule tidak diizinkan: ${special.path}`);
+  }
+  for (const entry of await repo.listTree(commit)) {
+    try {
+      normalizeWorkspacePath(entry.path);
+    } catch {
+      throw new StorageError('unsafe_remote', `Path tidak aman di remote: ${entry.path}`);
+    }
   }
 }
 

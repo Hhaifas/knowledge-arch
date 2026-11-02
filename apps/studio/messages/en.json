@@ -21,7 +21,17 @@
     "toSignUp": "No account yet? Sign up",
     "toSignIn": "Already have an account? Sign in",
     "failed": "Failed: {message}",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "magicSent": "A sign-in link was sent to {email}. Open the email and click the link (valid for 10 minutes).",
+    "magicAgain": "Send to another email",
+    "sendMagic": "Send sign-in link",
+    "useMagic": "Sign in without a password (email link)",
+    "usePassword": "Sign in with password",
+    "or": "or with email",
+    "continueWith": {
+      "github": "Continue with GitHub",
+      "google": "Continue with Google"
+    }
   },
   "dashboard": {
     "title": "Workspaces",
@@ -102,7 +112,22 @@
     "visualRetry": "Try Visual again",
     "diffEmpty": "No changes compared to the saved version.",
     "diffSaved": "Saved version",
-    "diffCurrent": "Current version"
+    "diffCurrent": "Current version",
+    "collab": {
+      "live": "Live collaboration",
+      "connecting": "Connecting…",
+      "reconnecting": "Reconnecting…",
+      "unavailable": "Collaboration unavailable",
+      "off": "Collaboration off",
+      "turnOff": "Turn off live collaboration (regular save with conflict detection)",
+      "turnOn": "Turn on live collaboration",
+      "peers": "{count, plural, one {# other person} other {# other people}} viewing this file",
+      "peerViewer": "{name} (read only)",
+      "external": "This file was changed outside this session and conflicts with the shared edits. The editor does not include that change yet; compare with the saved version before saving.",
+      "viewDiff": "View changes",
+      "removed": "This file was deleted or moved on this branch. Saving will be rejected.",
+      "visualReadOnly": "Other people are in this file: Visual mode is read only. Edit together in Source mode."
+    }
   },
   "conflict": {
     "title": "This file has changed",
@@ -152,7 +177,9 @@
     "title": "Side panel",
     "outline": "Outline",
     "properties": "Properties",
-    "history": "History"
+    "history": "History",
+    "comments": "Comments",
+    "problems": "Problems"
   },
   "palette": {
     "title": "Command palette",
@@ -172,7 +199,11 @@
     "mode": "{mode} mode",
     "branches": "Switch branch",
     "current": "(current)",
-    "files": "Files"
+    "files": "Files",
+    "search": "Search all documents",
+    "problems": "Show Problems panel",
+    "exportZip": "Export ZIP ({branch})",
+    "settings": "Workspace settings"
   },
   "branches": {
     "title": "Branches",
@@ -309,6 +340,220 @@
     "adr": {
       "name": "ADR",
       "hint": "Decision record"
+    }
+  },
+  "comments": {
+    "noFile": "Select a file to see its comments.",
+    "new": "New comment",
+    "showResolved": "Show resolved",
+    "noSelection": "Comment on the whole file (no text selected).",
+    "placeholder": "Write a comment… type @ to mention someone",
+    "replyPlaceholder": "Reply… type @ to mention someone",
+    "submit": "Send",
+    "reply": "Reply",
+    "cancel": "Cancel",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "delete": "Delete comment",
+    "confirmDelete": "Delete this thread and all its replies?",
+    "confirmDeleteReply": "Delete this reply?",
+    "loading": "Loading comments…",
+    "empty": "No comments on this file yet.",
+    "allResolved": "All threads are resolved.",
+    "jump": "Jump to the text in the editor",
+    "detached": "The commented text has changed (was line {line}).",
+    "deletedUser": "Deleted user",
+    "mentionList": "Mention a member",
+    "error": "Failed: {message}",
+    "hint": "Select text in the Source or Split editor, then click \"New comment\" to comment on it. Comments never change the file."
+  },
+  "mentions": {
+    "title": "{count, plural, =0 {Mentions} other {Mentions (# open)}}",
+    "heading": "Mentioning you",
+    "empty": "No mentions in open threads.",
+    "from": "{name} · {when}"
+  },
+  "search": {
+    "title": "Search documents",
+    "placeholder": "Search text in all documents…",
+    "folder": "Folder",
+    "tag": "Tag",
+    "author": "Author",
+    "allFolders": "All folders",
+    "allTags": "All tags",
+    "allAuthors": "All authors",
+    "results": "Search results",
+    "hint": "Type a keyword or pick a filter. Enter opens the selected result.",
+    "empty": "No matching documents."
+  },
+  "problems": {
+    "onlyCurrent": "This file only",
+    "loading": "Checking documents…",
+    "error": "Check failed: {message}",
+    "none": "No problems.",
+    "savedOnly": "Checked against the saved version on this branch; save to refresh.",
+    "code": {
+      "mdx_syntax": "MDX syntax",
+      "broken_link": "Broken link",
+      "broken_anchor": "Anchor",
+      "missing_image": "Missing image",
+      "invalid_frontmatter": "Frontmatter",
+      "invalid_category": "_category_.json",
+      "invalid_site_config": "Site config"
+    }
+  },
+  "import": {
+    "open": "Import",
+    "title": "Import workspace",
+    "description": "Create a new workspace from a ZIP or a public GitHub repo. Only the latest content is imported (no Git history).",
+    "source": {
+      "zip": "ZIP",
+      "github": "GitHub repo"
+    },
+    "name": "Workspace name",
+    "file": "ZIP file (max 50 MB)",
+    "url": "GitHub repo URL",
+    "ref": "Branch or tag (optional)",
+    "subdir": "Subfolder (optional)",
+    "subdirHint": "Import only this folder as the workspace root, e.g. \"website\". Without a docs/ folder, all files go under docs/.",
+    "submit": "Import",
+    "running": "Importing…",
+    "cancel": "Cancel",
+    "done": "{count} files imported{skipped, plural, =0 {} other {, # skipped}}.",
+    "movedIntoDocs": "Files were placed under docs/.",
+    "error": {
+      "invalid_zip": "Not a valid ZIP file.",
+      "invalid_url": "Use a https://github.com/<owner>/<repo> URL.",
+      "invalid_ref": "Invalid branch or tag name.",
+      "empty": "Nothing to import.",
+      "subdir_not_found": "Subfolder not found.",
+      "clone_failed": "Could not clone the repo (make sure it is public and the branch exists).",
+      "too_large": "Import is too large.",
+      "too_many_files": "Too many files (max 5000).",
+      "payload_too_large": "ZIP file is too large."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "back": "Back to editor",
+    "loading": "Loading…",
+    "export": "Export ZIP",
+    "section": {
+      "site": "Site",
+      "members": "Members",
+      "tokens": "API tokens",
+      "remote": "Git remote"
+    },
+    "site": {
+      "loading": "Loading configuration…",
+      "invalidFile": "knowledge-arch.config.json is currently invalid and ignored by the reader. Saving this form will replace it.",
+      "general": "General",
+      "generalHint": "Title and domain of the documentation site (reader).",
+      "title": "Site title",
+      "domain": "Public domain",
+      "tagline": "Tagline",
+      "navbar": "Navbar",
+      "navbarTitle": "Navbar title",
+      "linkHint": "Links: https://, mailto:, or a site path such as /guide.",
+      "label": "Label",
+      "href": "Link",
+      "position": "Position",
+      "left": "Left",
+      "right": "Right",
+      "up": "Move up",
+      "down": "Move down",
+      "remove": "Remove link",
+      "addLink": "Add link",
+      "footer": "Footer",
+      "copyright": "Copyright text",
+      "style": "Style",
+      "light": "Light",
+      "dark": "Dark",
+      "groupTitle": "Column title",
+      "removeGroup": "Remove column",
+      "addGroup": "Add link column",
+      "sidebar": "Sidebar",
+      "hideable": "Readers can hide the sidebar",
+      "autoCollapseCategories": "Collapse other categories when one opens",
+      "commitHint": "Saved as a commit of knowledge-arch.config.json on main; shows in the reader on the next build.",
+      "save": "Save site settings",
+      "saved": "Site settings saved.",
+      "saveFailed": "Save failed: {message}"
+    },
+    "members": {
+      "add": "Add member",
+      "addHint": "The user must already have a Studio account.",
+      "email": "Email",
+      "role": "Role",
+      "addButton": "Add",
+      "added": "Member added.",
+      "title": "Members",
+      "you": "you",
+      "roleOf": "Role of {name}",
+      "remove": "Remove {name}",
+      "leave": "Leave workspace",
+      "confirmRemove": "Remove {name} from the workspace?",
+      "confirmLeave": "Leave this workspace?",
+      "userNotFound": "No user with that email.",
+      "exists": "That user is already a member.",
+      "lastOwner": "A workspace needs at least one Owner.",
+      "ownerOnly": "Only an Owner can grant or revoke the Owner role."
+    },
+    "tokens": {
+      "create": "Create token",
+      "createHint": "For automation (CI, scripts): Authorization: Bearer <token>. Valid only in this workspace, on your behalf, and cannot manage tokens or members.",
+      "name": "Token name",
+      "role": "Role",
+      "expires": "Expires",
+      "days": "{count} days",
+      "never": "Never",
+      "createButton": "Create token",
+      "copyOnce": "Copy the token now. It will not be shown again.",
+      "copy": "Copy",
+      "copied": "Token copied.",
+      "title": "Active tokens",
+      "empty": "No tokens yet.",
+      "expiresAt": "expires {date}",
+      "lastUsed": "last used {date}",
+      "revoke": "Revoke",
+      "confirmRevoke": "Revoke token \"{name}\"? Automation using it will stop."
+    },
+    "remote": {
+      "title": "Git remote",
+      "hint": "Sync the workspace with a GitHub/GitLab repo (HTTPS). Push never forces; pull merges changes or stops on conflicts.",
+      "url": "Repo URL (https)",
+      "branch": "Branch",
+      "token": "Access token",
+      "tokenPlaceholder": "E.g. a GitHub personal access token",
+      "tokenKept": "Token saved (leave empty to keep it)",
+      "tokenHint": "Stored encrypted on the server and never shown again. Leave empty for public repos (pull only).",
+      "removeToken": "Remove token",
+      "delete": "Remove remote",
+      "confirmDelete": "Remove the remote configuration? The local repo is unchanged.",
+      "save": "Save remote",
+      "saved": "Remote saved.",
+      "sync": "Sync",
+      "last": "Last pull: {pull} · Last push: {push}",
+      "status": "Local is {ahead} commits ahead and {behind} commits behind the remote.",
+      "remoteEmpty": "The branch does not exist on the remote yet; push to create it.",
+      "check": "Check status",
+      "pull": "Pull",
+      "push": "Push",
+      "done": {
+        "pushed": "Pushed to remote.",
+        "fast_forward": "Remote changes pulled.",
+        "merged": "Remote changes merged (merge commit).",
+        "up_to_date": "Already up to date.",
+        "remote_empty": "The remote does not have this branch yet."
+      },
+      "error": {
+        "merge_conflict": "Conflicts with the remote in: {paths}. Nothing changed; reconcile those files and pull again.",
+        "push_rejected": "The remote has commits you have not pulled. Pull first, then push.",
+        "unsafe_remote": "Remote content rejected (symlink, submodule, or unsafe path).",
+        "remote_failed": "The remote could not be reached or denied access.",
+        "invalid_remote_url": "This remote URL is not allowed.",
+        "remote_token_unreadable": "The saved token cannot be decrypted (server secret changed); enter it again."
+      }
     }
   }
 }

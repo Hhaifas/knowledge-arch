@@ -2,6 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { Scalar } from '@scalar/hono-api-reference';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
+import { authMethods } from './auth/auth.ts';
 import type { AppEnv, Services } from './context.ts';
 import { handleError, httpError } from './http/errors.ts';
 import { clientIp, sessionMiddleware } from './http/middleware.ts';
@@ -9,15 +10,26 @@ import { rateLimit } from './lib/rate-limit.ts';
 import { assetRoutes } from './routes/assets.ts';
 import { branchRoutes } from './routes/branches.ts';
 import { buildRoutes } from './routes/builds.ts';
+import { commentRoutes } from './routes/comments.ts';
 import { fileRoutes } from './routes/files.ts';
 import { historyRoutes } from './routes/history.ts';
+import { memberRoutes } from './routes/members.ts';
+import { remoteRoutes } from './routes/remote.ts';
+import { searchRoutes } from './routes/search.ts';
+import { settingsRoutes } from './routes/settings.ts';
+import { transferRoutes } from './routes/transfer.ts';
 import { validationHook } from './routes/validation.ts';
 import { workspaceRoutes } from './routes/workspaces.ts';
+import type { Cloner } from './workspaces/import.ts';
 
 const MINUTE = 60_000;
 const ASSET_UPLOAD = /^\/workspaces\/[^/]+\/assets\/?$/;
+const IMPORT_UPLOAD = /^\/workspaces\/import\/?$/;
 
-export function createApp(services: Services) {
+export function createApp(
+  services: Services,
+  options: { clone?: Cloner; allowFileRemotes?: boolean } = {},
+) {
   const { env, auth } = services;
   const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
   const ip = (c: Parameters<typeof clientIp>[0]) => clientIp(c, env.TRUST_PROXY);
@@ -41,6 +53,7 @@ export function createApp(services: Services) {
     }),
   );
   app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
+  app.get('/auth-methods', (c) => c.json(authMethods(env, services.mailer)));
 
   const tooLarge = () => {
     throw httpError(413, 'payload_too_large');
@@ -48,9 +61,12 @@ export function createApp(services: Services) {
   const jsonLimit = bodyLimit({ maxSize: 4 * 1024 * 1024, onError: tooLarge });
   // Unggahan aset (multipart) punya batas sendiri; sisa form dan header diberi ruang 64 KB.
   const assetLimit = bodyLimit({ maxSize: env.ASSET_MAX_BYTES + 64 * 1024, onError: tooLarge });
-  app.use('/workspaces/*', (c, next) =>
-    ASSET_UPLOAD.test(c.req.path) ? assetLimit(c, next) : jsonLimit(c, next),
-  );
+  const importLimit = bodyLimit({ maxSize: env.IMPORT_MAX_BYTES + 64 * 1024, onError: tooLarge });
+  app.use('/workspaces/*', (c, next) => {
+    if (ASSET_UPLOAD.test(c.req.path)) return assetLimit(c, next);
+    if (IMPORT_UPLOAD.test(c.req.path)) return importLimit(c, next);
+    return jsonLimit(c, next);
+  });
   app.use('/workspaces', sessionMiddleware(services));
   app.use('/workspaces/*', sessionMiddleware(services));
   const apiLimit = rateLimit({
@@ -60,6 +76,7 @@ export function createApp(services: Services) {
   });
   app.use('/workspaces', apiLimit);
   app.use('/workspaces/*', apiLimit);
+  app.use('/me/*', jsonLimit, sessionMiddleware(services), apiLimit);
 
   app.route('/', workspaceRoutes(services));
   app.route('/', fileRoutes(services));
@@ -67,6 +84,12 @@ export function createApp(services: Services) {
   app.route('/', branchRoutes(services));
   app.route('/', assetRoutes(services));
   app.route('/', buildRoutes(services));
+  app.route('/', memberRoutes(services));
+  app.route('/', commentRoutes(services));
+  app.route('/', searchRoutes(services));
+  app.route('/', transferRoutes(services, options));
+  app.route('/', settingsRoutes(services));
+  app.route('/', remoteRoutes(services, options));
 
   app.get('/openapi.json', (c) => {
     const doc = app.getOpenAPI31Document({

@@ -108,6 +108,7 @@ export function fileRoutes(services: Services) {
         baseSha: body.baseSha,
         message: body.message ?? `docs: ${body.baseSha ? 'perbarui' : 'tambah'} ${path}`,
         author: authorOf(user),
+        ...(body.collabSession && { tag: body.collabSession }),
       });
       if (result.changed) {
         await audit(db, {

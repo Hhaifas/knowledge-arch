@@ -18,6 +18,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { AppHeader } from '@/components/app-header';
+import { ImportDialog } from '@/components/import-dialog';
 import { api } from '@/lib/api';
 
 function NewWorkspaceDialog() {
@@ -89,7 +90,10 @@ export default function DashboardPage() {
             <h1 className="text-2xl font-semibold tracking-tight">{t('dashboard.title')}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{t('dashboard.subtitle')}</p>
           </div>
-          <NewWorkspaceDialog />
+          <div className="flex gap-2">
+            <ImportDialog />
+            <NewWorkspaceDialog />
+          </div>
         </div>
 
         {isPending ? (

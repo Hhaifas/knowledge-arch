@@ -15,6 +15,9 @@ const storageStatus: Record<StorageError['code'], ContentfulStatusCode> = {
   branch_exists: 409,
   protected_branch: 400,
   nothing_to_publish: 409,
+  remote_failed: 502,
+  push_rejected: 409,
+  unsafe_remote: 422,
 };
 
 /** Error HTTP dengan body JSON `{ error, ... }` yang konsisten. */

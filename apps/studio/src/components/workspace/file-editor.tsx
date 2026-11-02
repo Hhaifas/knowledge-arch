@@ -10,16 +10,21 @@ import {
   Eye,
   GitCompareArrows,
   Loader2,
+  Radio,
   Save,
   SquareCode,
+  Unplug,
+  Users,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useCollab, useCollabPreference } from '@/hooks/use-collab';
 import { useDocument, type SaveStatus } from '@/hooks/use-document';
+import type { CollabPeer, CollabStatus } from '@/lib/collab';
 import { ApiError, api, type HistoryEntry } from '@/lib/api';
 import {
   altFromPath,
@@ -36,7 +41,12 @@ import { BlameView } from './blame-view';
 import { ConflictDialog } from './conflict-dialog';
 import { DiffView } from './diff-view';
 import { PreviewPane } from './preview-pane';
-import { SourceEditor, type SourceEditorHandle } from './source-editor';
+import {
+  SourceEditor,
+  type CommentHighlight,
+  type SourceCollab,
+  type SourceEditorHandle,
+} from './source-editor';
 import { VersionView } from './version-view';
 
 export const EDITOR_MODES = ['visual', 'source', 'split', 'diff'] as const;
@@ -57,6 +67,10 @@ export interface EditorActions {
   jump(line: number): void;
   /** Ganti isi dokumen (mis. dari form frontmatter); tercatat sebagai edit pengguna. */
   change(next: string): void;
+  /** Seleksi di editor source (offset), null bila kosong atau bukan mode source/split. */
+  selection(): { from: number; to: number } | null;
+  setCommentHighlights(ranges: CommentHighlight[]): void;
+  scrollToPos(pos: number): void;
 }
 
 interface Props {
@@ -72,6 +86,7 @@ interface Props {
   /** Isi terkini untuk panel outline dan URL reader. */
   onContentChange(content: string): void;
   registerActions(actions: EditorActions | null): void;
+  onCommentClick?: (id: string) => void;
 }
 
 function StatusBadge({ status }: { status: SaveStatus }) {
@@ -97,6 +112,76 @@ function StatusBadge({ status }: { status: SaveStatus }) {
   );
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const last = parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '';
+  return ((parts[0]?.[0] ?? '') + last).toUpperCase();
+}
+
+/** Status kolaborasi + peserta lain di file ini (presence). */
+function CollabIndicator({
+  status,
+  peers,
+  enabled,
+  onToggle,
+}: {
+  status: CollabStatus;
+  peers: CollabPeer[];
+  enabled: boolean;
+  onToggle(): void;
+}) {
+  const t = useTranslations('editor.collab');
+  const state = !enabled ? 'off' : status;
+  // Satu orang bisa membuka file yang sama di beberapa tab: tampilkan per user.
+  const people = [...new Map(peers.map((p) => [p.id, p])).values()];
+  const Icon =
+    state === 'live'
+      ? people.length > 0
+        ? Users
+        : Radio
+      : state === 'connecting' || state === 'reconnecting'
+        ? Loader2
+        : Unplug;
+  return (
+    <div className="flex items-center gap-1.5" data-testid="collab" data-collab={state}>
+      {people.length > 0 ? (
+        <div className="flex -space-x-1.5" aria-label={t('peers', { count: people.length })}>
+          {people.slice(0, 4).map((peer) => (
+            <span
+              key={peer.id}
+              title={peer.readOnly ? t('peerViewer', { name: peer.name }) : peer.name}
+              data-testid="collab-peer"
+              className="grid size-6 place-items-center rounded-full border-2 border-background text-[10px] font-semibold text-white"
+              style={{ backgroundColor: peer.color }}
+            >
+              {initials(peer.name)}
+            </span>
+          ))}
+          {people.length > 4 ? (
+            <span className="grid size-6 place-items-center rounded-full border-2 border-background bg-muted text-[10px]">
+              {`+${people.length - 4}`}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={enabled}
+        title={enabled ? t('turnOff') : t('turnOn')}
+        className={cn(
+          'flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted [&_svg]:size-3.5',
+          state === 'live' && 'text-success',
+          state === 'reconnecting' && 'text-warning',
+        )}
+      >
+        <Icon className={cn(Icon === Loader2 && 'animate-spin')} />
+        <span className="hidden lg:inline">{t(state)}</span>
+      </button>
+    </div>
+  );
+}
+
 export function FileEditor({
   workspaceId,
   branch,
@@ -109,9 +194,19 @@ export function FileEditor({
   onModeChange,
   onContentChange,
   registerActions,
+  onCommentClick,
 }: Props) {
   const t = useTranslations();
-  const doc = useDocument(workspaceId, path, branch);
+  const [collabEnabled, setCollabEnabled] = useCollabPreference();
+  const collab = useCollab(workspaceId, branch, path, collabEnabled);
+  const doc = useDocument(workspaceId, path, branch, collab.snapshot, collab.client);
+  const { text: sharedText, awareness, peers } = collab.snapshot;
+  const sourceCollab = useMemo<SourceCollab | null>(
+    () => (doc.live && sharedText && awareness ? { text: sharedText, awareness } : null),
+    [doc.live, sharedText, awareness],
+  );
+  // D-011: editor visual menulis teks utuh; selama ada penulis lain di room ia hanya-baca.
+  const otherWriters = doc.live ? peers.filter((p) => !p.readOnly).length : 0;
   const queryClient = useQueryClient();
   const [topLine, setTopLine] = useState(1);
   const [problems, setProblems] = useState(0);
@@ -138,10 +233,17 @@ export function FileEditor({
   }, [effectiveMode, doc.content]);
   const changeFromVisual = useCallback(
     (next: string) => {
+      // Edit visual yang dihitung dari teks basi (edit orang lain sudah tiba) akan menimpa edit
+      // itu: buang, lalu buat ulang editor visual dari teks terbaru (D-034).
+      if (doc.live && sharedText && sharedText.toString() !== visualSync.current) {
+        visualSync.current = sharedText.toString();
+        setVisualSeed((n) => n + 1);
+        return;
+      }
       visualSync.current = next;
       doc.change(next);
     },
-    [doc],
+    [doc, sharedText],
   );
   const blockVisual = useCallback((info: UnsafeInfo) => {
     console.warn('[visual] dibuka di mode source:', info);
@@ -161,16 +263,25 @@ export function FileEditor({
   // Aksi untuk panel kanan (outline, frontmatter). `change` selalu memakai doc terbaru.
   const docRef = useRef(doc);
   docRef.current = doc;
+  // Sorotan komentar diingat agar diterapkan lagi saat editor source dibuat ulang (ganti mode).
+  const highlights = useRef<CommentHighlight[]>([]);
   useEffect(() => {
     registerActions({
       jump: (line) => editor.current?.scrollToLine(line),
       change: (next) => docRef.current.change(next),
+      selection: () => editor.current?.selection() ?? null,
+      setCommentHighlights: (ranges) => {
+        highlights.current = ranges;
+        editor.current?.setCommentHighlights(ranges);
+      },
+      scrollToPos: (pos) => editor.current?.scrollToPos(pos),
     });
     return () => registerActions(null);
   }, [registerActions]);
 
   const handleRef = useCallback((handle: SourceEditorHandle | null) => {
     editor.current = handle;
+    handle?.setCommentHighlights(highlights.current);
   }, []);
 
   const slashLabels = Object.fromEntries(
@@ -283,6 +394,9 @@ export function FileEditor({
       onDiagnostics={setProblems}
       handleRef={handleRef}
       slashLabels={slashLabels}
+      collab={sourceCollab}
+      readOnly={!canWrite}
+      {...(onCommentClick && { onCommentClick })}
       {...(canWrite && { onUploadImage: uploadForSource })}
     />
   );
@@ -301,6 +415,12 @@ export function FileEditor({
           {t('editor.problems', { count: problems })}
         </span>
         <div className="ml-auto flex items-center gap-1">
+          <CollabIndicator
+            status={collab.snapshot.status}
+            peers={doc.live ? peers : []}
+            enabled={collabEnabled}
+            onToggle={() => setCollabEnabled(!collabEnabled)}
+          />
           <div
             role="group"
             aria-label="Mode"
@@ -368,6 +488,44 @@ export function FileEditor({
         </div>
       ) : null}
 
+      {doc.live && collab.snapshot.external ? (
+        <div
+          role="alert"
+          data-testid="collab-external"
+          className="flex flex-wrap items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs"
+        >
+          <AlertTriangle className="size-3.5 text-danger" />
+          <span>{t('editor.collab.external')}</span>
+          <Button size="sm" variant="ghost" onClick={() => changeMode('diff')}>
+            {t('editor.collab.viewDiff')}
+          </Button>
+        </div>
+      ) : null}
+
+      {doc.live && collab.snapshot.removed ? (
+        <div
+          role="alert"
+          className="flex items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs"
+        >
+          <AlertTriangle className="size-3.5 text-danger" />
+          <span>{t('editor.collab.removed')}</span>
+        </div>
+      ) : null}
+
+      {effectiveMode === 'visual' && canWrite && otherWriters > 0 ? (
+        <div
+          role="status"
+          data-testid="visual-collab-readonly"
+          className="flex flex-wrap items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs"
+        >
+          <Users className="size-3.5" />
+          <span>{t('editor.collab.visualReadOnly')}</span>
+          <Button size="sm" variant="ghost" onClick={() => changeMode('source')}>
+            {t('editor.mode.source')}
+          </Button>
+        </div>
+      ) : null}
+
       <div className="min-h-0 flex-1">
         {inspect?.kind === 'version' ? (
           <VersionView
@@ -395,7 +553,7 @@ export function FileEditor({
             key={visualSeed}
             value={doc.content}
             format={format}
-            readOnly={!canWrite}
+            readOnly={!canWrite || otherWriters > 0}
             onChange={changeFromVisual}
             onUnsafe={blockVisual}
             onSave={save}

@@ -35,6 +35,15 @@ export const editorTheme = EditorView.theme({
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
     backgroundColor: 'color-mix(in srgb, var(--ka-accent) 22%, transparent) !important',
   },
+  // Teks yang dikomentari (komentar inline).
+  '.cm-comment-anchor': {
+    backgroundColor: 'color-mix(in srgb, var(--ka-warning) 14%, transparent)',
+    borderBottom: '2px solid color-mix(in srgb, var(--ka-warning) 55%, transparent)',
+    cursor: 'pointer',
+  },
+  '.cm-comment-active': {
+    backgroundColor: 'color-mix(in srgb, var(--ka-warning) 30%, transparent)',
+  },
   '.cm-tooltip': {
     border: '1px solid var(--ka-border)',
     backgroundColor: 'var(--ka-background)',

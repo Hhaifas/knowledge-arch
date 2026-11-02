@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, rename, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -19,14 +19,23 @@ export interface DocusaurusRunnerOptions {
   faster: boolean;
   /** Jumlah worker thread SSG (D-038). */
   ssgWorkers: number;
+  /** null = semua workspace boleh dibangun; selain itu hanya ID ini (SPEC 8). */
+  approved: readonly string[] | null;
+}
+
+/** Kebijakan SPEC 8: build hanya untuk workspace yang disetujui (bila diaktifkan). */
+export function isBuildApproved(approved: readonly string[] | null, workspaceId: string): boolean {
+  return approved === null || approved.includes(workspaceId);
 }
 
 const LOG_TAIL = 4000;
 
 /**
- * Build satu workspace dengan Docusaurus di proses terpisah (D-006, D-008):
- * batas waktu dan memori, env minimal, folder generated sendiri (tidak bentrok dengan
- * dev server), lalu tukar hasil ke data/sites/<id> hanya bila build sukses.
+ * Build satu workspace dengan Docusaurus di proses terpisah (D-006, D-008, D-043):
+ * batas waktu (seluruh pohon proses dihentikan) dan memori, env minimal tanpa secret
+ * (`KA_ISOLATED_BUILD` membuat reader tidak memuat `.env` root), folder
+ * generated sendiri (tidak bentrok dengan dev server), lalu tukar hasil ke data/sites/<id>
+ * hanya bila build sukses. Isolasi filesystem dan jaringan butuh container (Fase 6).
  */
 export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildRunner {
   const require = createRequire(path.join(options.readerDir, 'package.json'));
@@ -37,6 +46,10 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
   );
 
   return async (workspaceId) => {
+    // Pertahanan berlapis: route juga menolak, tetapi publish/pull memicu build otomatis.
+    if (!isBuildApproved(options.approved, workspaceId)) {
+      throw new Error('Workspace ini belum disetujui untuk build (BUILD_APPROVED_WORKSPACES)');
+    }
     const { worktree } = options.storage.paths(workspaceId);
     const commit = await options.storage.headCommit(workspaceId, 'main');
     const workDir = path.join(options.sitesDir, '.work', workspaceId);
@@ -53,9 +66,23 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
         cwd: options.readerDir,
         timeoutMs: options.timeoutMs,
         env: {
-          ...pickEnv(['PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']),
+          // Hanya variabel sistem yang dibutuhkan toolchain (swc/rspack memakai LOCALAPPDATA);
+          // tidak ada secret aplikasi.
+          ...pickEnv([
+            'PATH',
+            'SYSTEMROOT',
+            'WINDIR',
+            'TEMP',
+            'TMP',
+            'TMPDIR',
+            'HOME',
+            'USERPROFILE',
+            'APPDATA',
+            'LOCALAPPDATA',
+          ]),
           NODE_ENV: 'production',
           NODE_OPTIONS: `--max-old-space-size=${options.maxMemoryMb}`,
+          KA_ISOLATED_BUILD: '1',
           WORKSPACE_PATH: worktree,
           DOCUSAURUS_GENERATED_FILES_DIR_NAME: path.join(workDir, 'generated'),
           DOCUSAURUS_FASTER: options.faster ? 'true' : 'false',
@@ -73,6 +100,20 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
     await rm(workDir, { recursive: true, force: true });
     return { commit };
   };
+}
+
+/** Hentikan proses beserta turunannya. */
+function killTree(pid: number | undefined): void {
+  if (pid === undefined) return;
+  try {
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true });
+    } else {
+      process.kill(-pid, 'SIGKILL');
+    }
+  } catch {
+    // Proses sudah selesai.
+  }
 }
 
 function pickEnv(keys: string[]): Record<string, string> {
@@ -94,6 +135,8 @@ function runProcess(
       env: options.env,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      // Grup proses sendiri (POSIX) agar seluruh pohon bisa dihentikan saat batas waktu.
+      detached: process.platform !== 'win32',
     });
     // Build adalah kerja latar: jangan merebut CPU dari API/studio (D-038).
     if (child.pid !== undefined) {
@@ -111,7 +154,7 @@ function runProcess(
     child.stderr.on('data', collect);
 
     const timer = setTimeout(() => {
-      child.kill();
+      killTree(child.pid);
       reject(new Error(`Build melebihi batas waktu ${Math.round(options.timeoutMs / 1000)} detik`));
     }, options.timeoutMs);
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { MentionsMenu } from './mentions-menu';
 import { UserMenu } from './user-menu';
 
 export function AppHeader({ children, actions }: { children?: ReactNode; actions?: ReactNode }) {
@@ -20,6 +21,7 @@ export function AppHeader({ children, actions }: { children?: ReactNode; actions
       <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">{children}</div>
       <div className="flex items-center gap-1">
         {actions}
+        <MentionsMenu />
         <UserMenu />
       </div>
     </header>

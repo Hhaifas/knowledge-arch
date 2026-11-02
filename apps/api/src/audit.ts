@@ -14,7 +14,17 @@ export type AuditAction =
   | 'branch.create'
   | 'branch.delete'
   | 'branch.publish'
-  | 'build.request';
+  | 'build.request'
+  | 'member.add'
+  | 'member.update'
+  | 'member.remove'
+  | 'comment.delete'
+  | 'token.create'
+  | 'token.revoke'
+  | 'remote.update'
+  | 'remote.delete'
+  | 'remote.pull'
+  | 'remote.push';
 
 export interface AuditEntry {
   action: AuditAction;

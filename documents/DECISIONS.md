@@ -440,3 +440,111 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
 - Alasan: Perbaikan cepat yang menghilangkan sumber masalah, dengan build tetap jauh lebih cepat daripada webpack. Workspace contoh: Faster tanpa cache persisten 34 detik, webpack 296 detik (mesin dev). Diverifikasi juga dengan cache basi lama terpasang: build sukses karena cache tidak dibaca.
 - Tambahan: Setelah build tidak lagi gagal cepat, build antrean yang dipicu publish berjalan penuh bersamaan dengan Next dev dan reader dev, dan di mesin dev (7,7 GB, 12 thread) membuat studio sangat lambat sampai tiga test e2e kehabisan waktu. Karena itu runner API menjalankan build dengan prioritas proses di bawah normal dan membatasi worker SSG lewat `BUILD_SSG_WORKERS` (default 2, diteruskan sebagai `DOCUSAURUS_SSG_WORKER_THREAD_COUNT`).
 - Konsekuensi: Setiap build mengompilasi dari nol (tidak ada percepatan build hangat); masih cukup cepat untuk antrean concurrency 1. Folder `node_modules/.cache/rspack` lama tidak dipakai lagi dan boleh dihapus. Cache persisten bisa dicoba lagi setelah naik versi rspack/Docusaurus.
+
+## D-039: Kolaborasi Yjs: room di server, dasar simpan bersama, dan rekonsiliasi
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 1, di atas D-011 dan D-034. Kriteria SPEC 10: dua user mengedit file yang sama tanpa kehilangan data.
+- Keputusan:
+  - **Server** (`apps/api/src/collab/hub.ts`): WebSocket `/collab/:workspaceId/*path?branch=` di proses API (`ws`, protokol y-websocket ditulis sendiri di atas `y-protocols`). Satu room per workspace + branch + file. Room **diisi server dari Git**, tidak pernah dari klien, sehingga dua klien tidak bisa menggandakan isi. Room ditutup 30 detik setelah koneksi terakhir; isinya tidak dipersistenkan (cadangan = draf lokal tiap klien).
+  - **Keamanan**: `Origin` wajib sama dengan studio (cegah cross-site WebSocket hijacking), lalu sesi Better Auth dari cookie + RBAC yang sama dengan REST (bukan member → 4404, tanpa login → 4401). Update dari Viewer diabaikan server (Viewer hanya menerima isi). Identitas di awareness (nama di kursor) ditulis ulang server dari sesi; koneksi tidak boleh mengubah state awareness milik koneksi lain. `maxPayload` = 2× batas file.
+  - **Simpan** tetap lewat REST `PUT` + `baseSha` (D-011). Room menyimpan dasar bersama di `Y.Map` `meta` (`sha`, `saved`, `session`), jadi semua peserta berbagi status "belum disimpan" dan `baseSha` yang sama. `WorkspaceStorage.events` memancarkan `commit` setiap head branch berubah; hub lalu membaca ulang file room. Simpan dari sesi itu sendiri (`PUT` membawa `collabSession`) hanya memindahkan dasar. Perubahan dari luar sesi (restore, publish, pengguna tanpa kolaborasi) diterapkan ke teks room: langsung bila room belum diedit, atau lewat `git merge-file` tiga arah. Bila bentrok, teks room tidak disentuh dan klien menampilkan peringatan dengan tombol "Lihat perbedaan".
+  - **Sambung ulang**: setelah tersinkron, klien mengirim ID sesi room. Room yang sudah tidak ada (API restart, room ditutup) → 4409; klien membuat dokumen Yjs baru (menyinkronkan dokumen lama ke room baru akan menggandakan isi). Edit lokal yang belum terkirim diterapkan ke room baru bila room itu berisi versi Git yang sama; selain itu ditawarkan sebagai draf ("Pulihkan draf").
+  - **Studio**: `CollabClient` + `useCollab`; WebSocket lewat rewrites studio (`/api/collab`, terverifikasi Next meneruskan upgrade), override `NEXT_PUBLIC_COLLAB_URL`. Source terikat lewat `yCollab` dengan `Y.UndoManager` (undo hanya edit sendiri). Editor visual: hanya-baca selama ada penulis lain di room; edit visual yang dihitung dari teks basi dibuang dan editor dibuat ulang (D-034). Presence (avatar) dan kursor bernama. Sakelar "Kolaborasi" di header editor (preferensi `localStorage`) mengembalikan perilaku Fase 3a (konflik 409 + dialog); bila server tidak tersambung dalam 4 detik, editor otomatis bekerja sendiri.
+- Alasan: Teks source tetap satu-satunya dokumen bersama dan Git tetap sumber kebenaran; tidak ada jalur di mana edit peserta lain tertimpa diam-diam.
+- Konsekuensi: Room in-memory di satu proses API: belum bisa diskalakan horizontal (perlu sticky session atau `y-redis`). Room ikut terhapus saat API restart (klien merekonsiliasi). Konflik merge dari luar diselesaikan manual di Source. e2e (2) kini menguji jalur tanpa kolaborasi; e2e (4) menguji dua pengguna.
+
+## D-040: Komentar inline, mention, dan API member
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 2 (komentar inline + mention `@user`, SPEC 5.4 no. 10). Aturan editor: tidak ada perubahan diam-diam pada dokumen.
+- Keputusan:
+  - Komentar disimpan di DB (tabel `comment`, migrasi `0001_comments`, aditif), **bukan** di file: berkomentar tidak pernah mengubah isi Git. Thread = komentar akar + balasan satu tingkat. Daftar komentar per path, lintas branch (branch dicatat sebagai informasi).
+  - Jangkar inline gaya W3C TextQuoteSelector: `quote` + `prefix`/`suffix` (32 karakter) + baris. Studio mencari kutipan di teks terkini (konteks paling cocok, lalu terdekat ke baris semula); bila kutipan sudah hilang, thread ditandai "terlepas" dan tombolnya melompat ke baris semula. Teks yang dikomentari disorot di editor Source (dekorasi CodeMirror yang ikut bergeser saat diedit); klik sorotan membuka thread. Membuat komentar inline butuh seleksi di Source/Split; tanpa seleksi = komentar untuk seluruh file.
+  - Mention disimpan sebagai token `@[Nama](user:ID)`; pengguna mengetik `@` dan memilih member, dan hanya melihat `@Nama`. Server hanya menyimpan mention ke member workspace. Kotak masuk `GET /me/mentions` (thread yang belum selesai, maks. 30) di header studio, dengan tautan `?path=&comment=` yang membuka tab Komentar.
+  - RBAC baru: `comment:write` (semua peran, termasuk Viewer), `comment:moderate` (Editor ke atas: menandai selesai thread orang lain). Ubah isi hanya penulis; hapus = penulis atau Admin/Owner (audit `comment.delete`).
+  - API member (`GET/POST /workspaces/:id/members`, `PATCH/DELETE /members/:userId`), dipakai mention dan Settings: tambah berdasarkan email user terdaftar, hanya Owner yang memberi/mencabut Owner, Owner terakhir tidak bisa dicabut, setiap member boleh keluar sendiri. Audit `member.add/update/remove`.
+  - Pembaruan komentar lewat polling (20 detik) dan invalidasi setelah aksi sendiri, bukan WebSocket.
+- Alasan: File Git tetap sumber kebenaran dan bebas metadata diskusi; jangkar kutipan bertahan terhadap edit di bagian lain tanpa perlu menyimpan posisi Yjs.
+- Konsekuensi: Komentar tidak ikut saat file dipindah/rename (tetap di path lama) dan tidak ikut export Git. Belum ada notifikasi email.
+
+## D-041: Pencarian global dan panel Problems di atas indeks dokumen per commit
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 3 (pencarian global, Orama, filter) dan item 4 (link checker, lint, panel Problems). SPEC 7: `GET /workspaces/:id/search?q=`.
+- Keputusan:
+  - `SearchService` di API: indeks Orama in-memory per workspace + branch, dibangun saat pertama dipakai dan dibangun ulang bila head branch berubah (dicek tiap permintaan). Blob dibaca dengan satu proses `git cat-file --batch`; dokumen yang SHA blobnya sama tidak diurai ulang; author per file dari satu `git log --name-only` (2000 commit terakhir). Maks. 20 indeks (LRU). Hanya `.md`/`.mdx` ≤ 2 MB.
+  - Field: judul (frontmatter `title` → `sidebar_label` → heading pertama → nama file; bobot 3), heading (bobot 2), isi teks polos + `description`. Filter: folder (semua folder leluhur), tag frontmatter, author. Toleransi salah ketik 1 untuk kata kunci ≥ 5 karakter. Cuplikan dari baris pertama yang cocok dengan rentang sorotan dan nomor baris asli; hasil membuka file dan melompat ke baris itu. Studio: dialog Ctrl/Cmd+Shift+F, tombol header, dan entri command palette. (Pencarian reader tetap plugin lokal Docusaurus, D-026.)
+  - `GET /workspaces/:id/problems?ref=` memakai indeks yang sama: sintaks MDX/Markdown dan import di luar allowlist (`lintDocument` dari entry baru `@knowledge-arch/mdx-kit/lint`, tanpa komponen React sehingga bisa dipakai di server; hanya kompilasi, tidak mengeksekusi; hasil di-cache per SHA blob), frontmatter (YAML rusak, tipe field Docusaurus yang dikenal, Zod), tautan ke `.md`/`.mdx` yang tidak ada, anchor heading yang tidak ada (peringatan; slug ala github-slugger + `{#id}`), gambar yang hilang (relatif, atau `/x` → `static/x`), dan `_category_.json`. Tautan tanpa ekstensi (route Docusaurus) dan URL eksternal tidak dicek. Dihitung dari versi tersimpan (commit head), bukan isi editor yang belum disimpan; lint sintaks file yang sedang dibuka tetap live di editor. Test memastikan workspace contoh bebas masalah.
+  - Panel kanan menjadi lima tab: Outline, Properti, Riwayat, Komentar, Masalah (dengan jumlah).
+- Alasan: Satu indeks untuk dua fitur; tidak ada layanan tambahan; hasil selalu konsisten dengan commit yang dibaca reader.
+- Konsekuensi: Indeks di memori satu proses API (dibangun ulang setelah restart; sekitar sekejap untuk puluhan dokumen). API kini mengimpor source TypeScript `mdx-kit`, jadi build produksi API perlu bundler (esbuild/tsup) atau `tsx` — dicatat untuk Fase 6 (Docker).
+
+## D-042: Sinkronisasi remote Git opsional
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 8, SPEC 3 (push/pull per workspace ke GitHub/GitLab).
+- Keputusan:
+  - Satu remote per workspace (tabel `workspace_remote`, migrasi `0002_remote`, aditif): URL **HTTPS saja**, tanpa kredensial di URL, host internal (localhost, `.local`, IP privat/link-local/CGNAT, `::1`, `fc00::/7`) ditolak. Token akses opsional disimpan terenkripsi AES-256-GCM (kunci diturunkan dari `BETTER_AUTH_SECRET`) dan tidak pernah dikembalikan; diteruskan ke git sebagai header `Authorization: Basic` lewat env `GIT_CONFIG_*` (bukan argumen proses atau URL). `protocol.allow=never` kecuali https.
+  - Konfigurasi = Admin (sesi, bukan token API); status/pull/push = Editor. `POST /remote/status` (fetch + ahead/behind), `/remote/pull`, `/remote/push`.
+  - Fetch ke `refs/remote-sync/<branch>` (tidak pernah menimpa branch lokal), di luar kunci tulis. Pull: fast-forward bila bisa, selain itu commit merge `merge-tree` (seperti publish); konflik → 409 `merge_conflict`, branch lokal tidak berubah. Push tanpa force; ditolak → 409 `push_rejected`. Pull ke `main` menyinkronkan worktree, memancarkan event commit (room kolaborasi diperbarui), dan memicu build.
+  - **Isi remote divalidasi sebelum diterima**: symlink (120000), submodule (160000), dan path yang ditolak path-safety → 422 `unsafe_remote`. Tanpa ini, symlink ke file server akan ter-checkout ke worktree reader dan bisa ikut ter-build.
+  - Studio: bagian "Remote Git" di Settings.
+- Alasan: Sinkronisasi dua arah tanpa pernah menimpa riwayat atau menerima isi yang tidak bisa ditulis lewat API.
+- Konsekuensi: Hanya HTTPS (tanpa SSH). Pemeriksaan host berbasis nama/IP literal (bukan resolusi DNS); DNS rebinding belum dicegah. Remote file lokal hanya untuk test (`allowFileRemotes`).
+
+## D-043: Isolasi build workspace (melengkapi D-008, D-028)
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 9, SPEC 8: build Docusaurus mengeksekusi MDX/JS pengguna; harus terisolasi (proses terpisah, batas waktu/memori, idealnya container) dan hanya untuk workspace yang disetujui.
+- Temuan: `docusaurus.config.ts` memanggil `loadRootEnv()` yang memuat `.env` root, sehingga build antrean ikut membawa secret server (`BETTER_AUTH_SECRET`, `DATABASE_URL`, kredensial OAuth/SMTP) ke proses yang mengeksekusi MDX pengguna, walau runner sudah membatasi env. Selain itu, ekspresi MDX bisa memakai `process.getBuiltinModule('fs')` (melewati allowlist import D-027).
+- Keputusan:
+  - Runner menandai `KA_ISOLATED_BUILD=1`; reader tidak memuat `.env` root dalam mode itu. Env proses build hanya variabel sistem yang dibutuhkan toolchain.
+  - Saat batas waktu, seluruh pohon proses dihentikan (`taskkill /T /F` di Windows, grup proses `SIGKILL` di POSIX).
+  - Kebijakan persetujuan: `BUILD_REQUIRE_APPROVAL` (default aktif di produksi, mati di dev/test) + `BUILD_APPROVED_WORKSPACES`. `POST /build` → 403 `build_not_approved`; runner juga menolak (build otomatis dari publish/pull).
+  - Permission model Node (`--permission`, fs terbatas, tanpa child process) **diuji dan ditolak**: `fs.realpath` versi JS di Docusaurus melakukan `lstat` pada setiap folder leluhur sampai root drive (`ERR_ACCESS_DENIED` pada `C:\`), dan izin baca hanya bisa diberikan per subtree.
+- Alasan: Menutup kebocoran secret yang nyata dengan perubahan kecil; build sungguhan workspace contoh tetap sukses (37 detik).
+- Konsekuensi: Kode MDX workspace yang disetujui masih bisa membaca file yang bisa dibaca proses API dan mengakses jaringan. Isolasi filesystem/jaringan penuh harus lewat container builder terpisah (mount hanya worktree + reader, `--network none`, batas memori), dikerjakan bersama `docker-compose.yml` di Fase 6. Sampai saat itu: setujui hanya workspace tepercaya.
+
+## D-044: Import (ZIP, GitHub) dan export ZIP
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 5, SPEC 5.4 no. 13.
+- Keputusan:
+  - Export: `GET /workspaces/:id/export?ref=` = `git archive --format=zip` dialirkan langsung (Viewer boleh). Studio: command palette dan Settings.
+  - Import membuat **workspace baru** (pengimpor = Owner) dari ZIP (multipart, batas `IMPORT_MAX_BYTES` default 50 MB) atau repo **GitHub publik** (`https://github.com/<pemilik>/<repo>` saja; `git clone --depth 1` dengan env terisolasi, hanya HTTPS, tanpa redirect/symlink/LFS, batas waktu 2 menit). Snapshot satu commit, tanpa riwayat.
+  - Setiap path melewati path-safety API; yang ditolak dilewati dan dilaporkan. Batas: 10 MB per file, 200 MB total (dicek dari ukuran yang dideklarasikan ZIP sebelum dekompresi, cegah zip bomb), 5000 file. Folder `.git`, `node_modules`, `__MACOSX` diabaikan; folder teratas tunggal (gaya unduhan GitHub) dibuang; opsi `subdir`. Bila sumber tidak punya `docs/`, semua file dipindah ke bawah `docs/` (konvensi Docusaurus).
+- Alasan: Membuat workspace baru menghindari penggabungan dengan isi yang ada; snapshot sederhana dan aman.
+- Konsekuensi: Repo privat dan GitLab belum didukung untuk import (pakai remote sync D-042 setelah workspace dibuat). Komentar tidak ikut export.
+
+## D-045: Settings workspace: konfigurasi situs dan token API
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 6, SPEC 4 (`knowledge-arch.config.json`, tidak boleh menjalankan kode) dan SPEC 5.4 no. 14.
+- Keputusan:
+  - Skema `SiteConfigSchema` (Zod, `strictObject`) di `@knowledge-arch/mdx-kit/site-config`, dipakai bersama reader, API, dan studio: judul, tagline, domain publik (`url`, origin saja), navbar (maks. 10 tautan, kiri/kanan), footer (gaya, hak cipta, maks. 4 kolom tautan), sidebar (`hideable`, `autoCollapseCategories`). Tautan hanya `https://`, `http://`, `mailto:`, atau path `/...` (bukan `//`), tanpa kutip/spasi. Reader memetakan nilai itu ke `docusaurus.config.ts`; berkas tidak valid → peringatan dan default dipakai (build tidak gagal), serta muncul di panel Problems. Zod diimpor sebagai `import * as z` (impor bernama `z` tidak terbaca saat Docusaurus memuat config lewat jiti; ditemukan lewat build sungguhan).
+  - `GET/PUT /workspaces/:id/site-config`: PUT oleh Admin, divalidasi server, ditulis sebagai satu commit (`baseSha`, JSON 2 spasi). Studio: halaman `/w/:id/settings` (Situs, Member, Token API, Remote Git), builder navbar/footer dengan urutan naik/turun.
+  - Token API (tabel `api_token` yang sudah ada): `ka_` + 32 byte acak, hanya hash SHA-256 disimpan, ditampilkan sekali. `Authorization: Bearer` berlaku hanya untuk route workspace-nya, bertindak atas nama pembuat (commit atas namanya), peran efektif = minimum(peran token, peran pembuat saat ini), kedaluwarsa opsional (default 90 hari). Token tidak bisa membuat token atau mengelola member/remote (`requireSession`). Audit `token.create/revoke`.
+  - Domain disimpan sebagai `url` di konfigurasi situs; tidak ada routing domain di API.
+- Alasan: Konfigurasi tetap data di Git (bisa di-review dan di-revert seperti dokumen), tanpa jalur eksekusi kode.
+- Konsekuensi: Perubahan konfigurasi tampil di reader dev setelah restart (Docusaurus tidak memantau berkas JSON) dan di produksi pada build berikutnya.
+
+## D-046: Auth lanjutan: magic link dan OAuth
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 5 item 7 (SPEC 2: magic link, OAuth GitHub/Google).
+- Keputusan:
+  - Plugin `magicLink` Better Auth: berlaku 10 menit, sekali pakai, token disimpan ter-hash. Pengirim email: SMTP bila `SMTP_URL` diisi (nodemailer); tanpa SMTP, di dev tautan ditulis ke log API, di produksi magic link nonaktif.
+  - OAuth GitHub/Google aktif hanya bila `*_CLIENT_ID` dan `*_CLIENT_SECRET` diisi. Callback: `<BETTER_AUTH_URL>/auth/callback/<provider>`.
+  - `GET /auth-methods` memberi tahu studio metode yang aktif; halaman login menampilkan tombol OAuth dan mode "tautan email" sesuai itu.
+  - `advanced.disableOriginCheck: false` dipaksa: Better Auth mematikan pemeriksaan origin/`callbackURL` saat `NODE_ENV=test`, sehingga test sebelumnya tidak mencerminkan produksi. Test kini membuktikan `callbackURL` ke origin lain tidak pernah menjadi tujuan redirect.
+- Alasan: Mengikuti stack (Better Auth) tanpa layanan tambahan; fitur yang butuh rahasia eksternal mati dengan aman bila tidak dikonfigurasi.
+- Konsekuensi: Di produksi dengan studio dan API di host berbeda, `BETTER_AUTH_URL` sebaiknya URL publik lewat studio (mis. `https://studio/api`) agar cookie sesi dari callback OAuth/magic link jatuh di host studio; alur OAuth belum diuji dengan kredensial sungguhan (dicatat untuk Fase 6).

@@ -126,6 +126,8 @@ export const PutFileBody = z
     /** SHA blob yang terakhir dibaca; null untuk membuat file baru. */
     baseSha: sha.nullable(),
     message: commitMessage.optional(),
+    /** ID sesi kolaborasi yang menyimpan isi dokumen bersamanya (D-039). */
+    collabSession: z.uuid().optional(),
   })
   .openapi('PutFile');
 

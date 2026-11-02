@@ -1,5 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { audit } from '../audit.ts';
+import { isBuildApproved } from '../build/docusaurus-runner.ts';
+import { httpError } from '../http/errors.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { clientIp, requireUser, requireWorkspace } from '../http/middleware.ts';
 import { WorkspaceIdParam, errorResponses } from './schemas.ts';
@@ -44,6 +46,10 @@ export function buildRoutes(services: Services) {
     async (c) => {
       const user = requireUser(c);
       const { workspaceId } = c.get('access');
+      const approved = env.BUILD_REQUIRE_APPROVAL ? env.BUILD_APPROVED_WORKSPACES : null;
+      if (!isBuildApproved(approved, workspaceId)) {
+        throw httpError(403, 'build_not_approved');
+      }
       const status = builds.request(workspaceId);
       await audit(db, {
         action: 'build.request',

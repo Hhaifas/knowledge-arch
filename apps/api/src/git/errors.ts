@@ -11,7 +11,10 @@ export class StorageError extends Error {
       | 'workspace_exists'
       | 'branch_exists'
       | 'protected_branch'
-      | 'nothing_to_publish',
+      | 'nothing_to_publish'
+      | 'remote_failed'
+      | 'push_rejected'
+      | 'unsafe_remote',
     message: string,
   ) {
     super(message);

@@ -11,6 +11,8 @@ import {
   PanelRight,
   Rocket,
   Search,
+  Settings,
+  TextSearch,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -33,14 +35,17 @@ import {
   type EditorMode,
   type Inspect,
 } from './file-editor';
+import { CommentsPanel } from './comments-panel';
 import { FrontmatterPanel } from './frontmatter-panel';
 import { HistoryPanel } from './history-panel';
 import { Outline } from './outline';
+import { ProblemsPanel, useProblems } from './problems-panel';
 import { PublishDialog } from './publish-dialog';
+import { SearchDialog } from './search-dialog';
 
 const READER_URL = process.env.NEXT_PUBLIC_READER_URL ?? 'http://localhost:3001';
 
-const SIDE_TABS = ['outline', 'properties', 'history'] as const;
+const SIDE_TABS = ['outline', 'properties', 'history', 'comments', 'problems'] as const;
 type SideTab = (typeof SIDE_TABS)[number];
 
 function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
@@ -115,7 +120,10 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const [sideOpen, setSideOpen] = useState(true);
   const [sideTab, setSideTab] = useState<SideTab>('outline');
   const [inspect, setInspect] = useState<Inspect>(null);
+  const [activeComment, setActiveComment] = useState<string | null>(params.get('comment'));
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [pendingJump, setPendingJump] = useState<{ path: string; line: number } | null>(null);
   const [publishOpen, setPublishOpen] = useState(false);
   const [newBranchOpen, setNewBranchOpen] = useState(false);
   const [createRequest, setCreateRequest] = useState<(NameDialog & { nonce: number }) | null>(null);
@@ -123,6 +131,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const sidePanel = usePanelRef();
   const editorActions = useRef<EditorActions | null>(null);
   const build = useBuild(workspaceId);
+  const problemCount = useProblems(workspaceId, branch).data?.problems.length ?? 0;
 
   useEffect(() => {
     setMode(readStored<EditorMode>('ka:editor-mode', EDITOR_MODES, 'split'));
@@ -147,6 +156,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
       if (nextPath) query.set('path', nextPath);
       const text = query.toString();
       setInspect(null);
+      setActiveComment(null);
       router.replace(`${pathname}${text ? `?${text}` : ''}`, { scroll: false });
     },
     [router, pathname, branch, selectedPath],
@@ -176,6 +186,16 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const registerActions = useCallback((actions: EditorActions | null) => {
     editorActions.current = actions;
   }, []);
+  const getActions = useCallback(() => editorActions.current, []);
+  const openComment = useCallback((id: string) => {
+    setActiveComment(id);
+    showSide('comments'); // showSide hanya memakai setter state dan ref panel (stabil)
+  }, []);
+  // Tautan dari kotak masuk mention: `?comment=<id>` membuka tab Komentar.
+  const commentParam = params.get('comment');
+  useEffect(() => {
+    if (commentParam) openComment(commentParam);
+  }, [commentParam, openComment]);
 
   const newEntry = (kind: NameDialog['kind']) =>
     setCreateRequest({
@@ -196,13 +216,45 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
     toggleExplorer: () => setPanel(explorerPanel, !explorerOpen, setExplorerOpen),
     togglePanel: () => setPanel(sidePanel, !sideOpen, setSideOpen),
     build: build.start,
+    search: () => setSearchOpen(true),
+    showProblems: () => showSide('problems'),
+    exportZip: () => window.location.assign(api.exportUrl(workspaceId, branch)),
+    settings: () => router.push(`/w/${workspaceId}/settings`),
   };
 
-  // Ctrl/Cmd+K di mana pun (termasuk di dalam editor).
+  // Hasil pencarian: buka file, lalu lompat ke baris setelah editor siap.
+  const openSearchHit = (path: string, line: number | null) => {
+    select(path);
+    if (line) setPendingJump({ path, line });
+  };
+  useEffect(() => {
+    if (!pendingJump || pendingJump.path !== selectedPath) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const actions = editorActions.current;
+      tries++;
+      if (actions || tries > 50) {
+        clearInterval(timer);
+        setPendingJump(null);
+        // Satu frame lagi agar isi editor sudah terpasang.
+        if (actions) requestAnimationFrame(() => actions.jump(pendingJump.line));
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [pendingJump, selectedPath]);
+
+  // Ctrl/Cmd+K (palette) dan Ctrl/Cmd+Shift+F (cari di dokumen) di mana pun, termasuk editor.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
-      if (event.key.toLowerCase() !== 'k') return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (event.shiftKey && key === 'f') {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen(true);
+        return;
+      }
+      if (event.shiftKey || key !== 'k') return;
       event.preventDefault();
       event.stopPropagation();
       setPaletteOpen((open) => !open);
@@ -243,6 +295,16 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                 Ctrl K
               </kbd>
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSearchOpen(true)}
+              title="Ctrl+Shift+F"
+              aria-label={t('search.title')}
+              data-testid="search-open"
+            >
+              <TextSearch />
+            </Button>
             {branch !== DEFAULT_BRANCH ? (
               <Button
                 variant="primary"
@@ -279,6 +341,15 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
             >
               {build.busy ? <Loader2 className="animate-spin" /> : <Hammer />}
               <span className="hidden md:inline">{t('header.build')}</span>
+            </Button>
+            <Button variant="ghost" size="icon" asChild>
+              <Link
+                href={`/w/${workspaceId}/settings`}
+                aria-label={t('settings.title')}
+                title={t('settings.title')}
+              >
+                <Settings />
+              </Link>
             </Button>
           </>
         }
@@ -361,6 +432,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
               onModeChange={changeMode}
               onContentChange={setContent}
               registerActions={registerActions}
+              onCommentClick={openComment}
             />
           ) : (
             <div className="grid h-full place-items-center p-6 text-center">
@@ -386,7 +458,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
             <div
               role="tablist"
               aria-label={t('side.title')}
-              className="flex h-10 shrink-0 items-end gap-1 border-b border-border px-2"
+              className="flex h-10 shrink-0 items-end gap-1 overflow-x-auto border-b border-border px-2"
             >
               {SIDE_TABS.map((tab) => (
                 <button
@@ -398,11 +470,19 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                   aria-controls="side-panel"
                   onClick={() => changeSideTab(tab)}
                   className={cn(
-                    '-mb-px border-b-2 border-transparent px-2 pb-2 text-xs font-medium text-muted-foreground hover:text-foreground',
+                    '-mb-px flex shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-1.5 pb-2 text-xs font-medium text-muted-foreground hover:text-foreground',
                     sideTab === tab && 'border-accent text-foreground',
                   )}
                 >
                   {t(`side.${tab}`)}
+                  {tab === 'problems' && problemCount > 0 ? (
+                    <span
+                      className="ml-1 rounded-full bg-danger/15 px-1.5 text-[10px] text-danger"
+                      data-testid="problem-count"
+                    >
+                      {problemCount}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -430,6 +510,25 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                     {t('frontmatter.notDocument')}
                   </p>
                 )
+              ) : sideTab === 'problems' ? (
+                <ProblemsPanel
+                  workspaceId={workspaceId}
+                  branch={branch}
+                  selectedPath={selectedPath}
+                  onOpen={openSearchHit}
+                />
+              ) : sideTab === 'comments' ? (
+                <CommentsPanel
+                  key={`${branch}:${selectedPath}`}
+                  workspaceId={workspaceId}
+                  branch={branch}
+                  path={selectedPath}
+                  content={selectedPath ? content : ''}
+                  role={workspace.data?.role}
+                  actions={getActions}
+                  activeId={activeComment}
+                  onActiveChange={setActiveComment}
+                />
               ) : (
                 <HistoryPanel
                   workspaceId={workspaceId}
@@ -448,6 +547,13 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         </Panel>
       </Group>
 
+      <SearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        workspaceId={workspaceId}
+        branch={branch}
+        onOpen={openSearchHit}
+      />
       <CommandPalette
         open={paletteOpen}
         onOpenChange={setPaletteOpen}

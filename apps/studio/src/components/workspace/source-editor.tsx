@@ -18,9 +18,11 @@ import { bracketMatching, syntaxHighlighting } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { EditorState } from '@codemirror/state';
+import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
 import {
+  Decoration,
   EditorView,
+  type DecorationSet,
   drawSelection,
   highlightActiveLine,
   highlightActiveLineGutter,
@@ -30,6 +32,9 @@ import {
 import { allowedComponents } from '@knowledge-arch/mdx-kit';
 import { lintDocument, type DocFormat } from '@knowledge-arch/mdx-kit/preview';
 import { useEffect, useRef } from 'react';
+import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
+import type { Awareness } from 'y-protocols/awareness';
+import * as Y from 'yjs';
 import { editorHighlight as highlight, editorTheme as theme } from '@/lib/codemirror-theme';
 import {
   matchSlashCommand,
@@ -38,9 +43,54 @@ import {
   type SlashCommand,
 } from '@/lib/slash-commands';
 
+/** Dokumen bersama (D-039): editor terikat ke `Y.Text` room, bukan ke `value`. */
+export interface SourceCollab {
+  text: Y.Text;
+  awareness: Awareness;
+}
+
+export interface CommentHighlight {
+  id: string;
+  from: number;
+  to: number;
+  active: boolean;
+}
+
 export interface SourceEditorHandle {
   scrollToLine(line: number): void;
+  /** Seleksi utama (offset dokumen), atau null bila kosong. */
+  selection(): { from: number; to: number } | null;
+  /** Sorot rentang yang dikomentari (komentar inline). */
+  setCommentHighlights(ranges: CommentHighlight[]): void;
+  scrollToPos(pos: number): void;
 }
+
+const setHighlights = StateEffect.define<CommentHighlight[]>();
+
+/** Dekorasi rentang komentar; ikut bergeser saat dokumen diedit. */
+const commentHighlights = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    let next = value.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (!effect.is(setHighlights)) continue;
+      const length = tr.state.doc.length;
+      next = Decoration.set(
+        effect.value
+          .filter((r) => r.from < r.to && r.to <= length)
+          .sort((a, b) => a.from - b.from)
+          .map((r) =>
+            Decoration.mark({
+              class: r.active ? 'cm-comment-anchor cm-comment-active' : 'cm-comment-anchor',
+              attributes: { 'data-comment-id': r.id },
+            }).range(r.from, r.to),
+          ),
+      );
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 interface Props {
   value: string;
@@ -57,6 +107,14 @@ interface Props {
    * gagal. Tanpa ini, menempel/menjatuhkan file tidak melakukan apa-apa.
    */
   onUploadImage?: (file: File) => Promise<string | null>;
+  /**
+   * Dengan kolaborasi, isi diambil dari `Y.Text` dan edit dikirim lewat Yjs; `value` dan
+   * `onChange` tidak dipakai (pemakai membaca isi dari `Y.Text`).
+   */
+  collab?: SourceCollab | null;
+  readOnly?: boolean;
+  /** Klik pada teks yang dikomentari. */
+  onCommentClick?: (id: string) => void;
 }
 
 function imageFiles(list: FileList | null | undefined): File[] {
@@ -130,6 +188,9 @@ export function SourceEditor({
   handleRef,
   slashLabels,
   onUploadImage,
+  collab = null,
+  readOnly = false,
+  onCommentClick,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -141,6 +202,7 @@ export function SourceEditor({
     onDiagnostics,
     slashLabels,
     onUploadImage,
+    onCommentClick,
   });
   callbacks.current = {
     onChange,
@@ -149,6 +211,7 @@ export function SourceEditor({
     onDiagnostics,
     slashLabels,
     onUploadImage,
+    onCommentClick,
   };
 
   useEffect(() => {
@@ -182,14 +245,23 @@ export function SourceEditor({
       ),
     ];
     if (format === 'mdx') sources.push(componentCompletions);
+    // Dengan kolaborasi, undo hanya membatalkan edit sendiri (Y.UndoManager), bukan edit orang lain.
+    const undo: Extension[] = collab
+      ? [
+          yCollab(collab.text, collab.awareness, { undoManager: new Y.UndoManager(collab.text) }),
+          keymap.of(yUndoManagerKeymap),
+        ]
+      : [history(), keymap.of(historyKeymap)];
     const state = EditorState.create({
-      doc: value,
+      doc: collab ? collab.text.toString() : value,
       extensions: [
         lineNumbers(),
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),
-        history(),
+        ...undo,
+        commentHighlights,
+        EditorState.readOnly.of(readOnly),
         bracketMatching(),
         closeBrackets(),
         highlightSelectionMatches(),
@@ -224,14 +296,19 @@ export function SourceEditor({
           indentWithTab,
           ...closeBracketsKeymap,
           ...defaultKeymap,
-          ...historyKeymap,
           ...searchKeymap,
           ...completionKeymap,
         ]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
+          if (update.docChanged && !collab) callbacks.current.onChange(update.state.doc.toString());
         }),
         EditorView.domEventHandlers({
+          click: (event) => {
+            const mark = (event.target as HTMLElement).closest?.('[data-comment-id]');
+            const id = mark?.getAttribute('data-comment-id');
+            if (id) callbacks.current.onCommentClick?.(id);
+            return false;
+          },
           paste: (event, v) => {
             const files = imageFiles(event.clipboardData?.files);
             if (files.length === 0 || !callbacks.current.onUploadImage) return false;
@@ -259,6 +336,20 @@ export function SourceEditor({
     const editor = new EditorView({ state, parent: host.current });
     view.current = editor;
     handleRef?.({
+      selection() {
+        const { from, to } = editor.state.selection.main;
+        return from === to ? null : { from, to };
+      },
+      setCommentHighlights(ranges) {
+        editor.dispatch({ effects: setHighlights.of(ranges) });
+      },
+      scrollToPos(pos) {
+        const at = Math.min(pos, editor.state.doc.length);
+        editor.dispatch({
+          selection: { anchor: at },
+          effects: EditorView.scrollIntoView(at, { y: 'center' }),
+        });
+      },
       scrollToLine(line) {
         const doc = editor.state.doc;
         const pos = doc.line(Math.min(Math.max(line, 1), doc.lines)).from;
@@ -274,17 +365,17 @@ export function SourceEditor({
       editor.destroy();
       view.current = null;
     };
-    // Sengaja hanya bergantung pada format: nilai awal dipakai sekali, perubahan nilai dari
+    // Sengaja tidak bergantung pada `value`: nilai awal dipakai sekali, perubahan nilai dari
     // luar ditangani efek di bawah, dan file lain dirender sebagai komponen baru (key).
-  }, [format]);
+  }, [format, collab, readOnly]);
 
   // Sinkronkan perubahan dari luar (mis. muat versi server) tanpa membuat ulang editor.
   useEffect(() => {
     const editor = view.current;
-    if (editor && editor.state.doc.toString() !== value) {
+    if (editor && !collab && editor.state.doc.toString() !== value) {
       editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } });
     }
-  }, [value]);
+  }, [value, collab]);
 
   return <div ref={host} className="h-full min-h-0 overflow-hidden" />;
 }

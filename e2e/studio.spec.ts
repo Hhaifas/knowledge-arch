@@ -6,6 +6,7 @@ import {
   editorText,
   login,
   openFile,
+  readFileFromApi,
   save,
 } from './support/studio';
 
@@ -55,6 +56,11 @@ test('(2) konflik edit: penyimpan kedua ditanya, tidak ada yang tertimpa diam-di
   const path = 'docs/menulis/daftar.md';
   const alice = await browser.newPage();
   const bob = await browser.newPage();
+  // Tanpa kolaborasi langsung (sakelar di header editor): simpan biasa dengan baseSha.
+  // Dengan kolaborasi, keduanya berbagi satu dokumen dan tidak ada konflik (lihat test 4).
+  for (const page of [alice, bob]) {
+    await page.addInitScript(() => window.localStorage.setItem('ka:collab', 'off'));
+  }
   await login(alice);
   await login(bob);
   await openFile(alice, path);
@@ -89,4 +95,79 @@ test('(2) konflik edit: penyimpan kedua ditanya, tidak ada yang tertimpa diam-di
   await expect(bob.locator('[data-status="clean"]')).toBeVisible();
   expect(await editorText(bob)).toContain('Tambahan dari Alice.');
   expect(await editorText(bob)).not.toContain('Tambahan dari Bob.');
+});
+
+test('(4) kolaborasi: dua pengguna mengedit file yang sama tanpa kehilangan data', async ({
+  browser,
+  request,
+}) => {
+  const path = 'docs/menulis/tabel.md';
+  const alice = await browser.newPage();
+  const bob = await browser.newPage();
+  await login(alice);
+  await login(bob);
+  await openFile(alice, path);
+  await openFile(bob, path);
+  for (const page of [alice, bob]) {
+    await expect(page.getByTestId('collab')).toHaveAttribute('data-collab', 'live');
+    await expect(page.getByTestId('collab-peer')).toBeVisible(); // presence
+  }
+
+  // Keduanya mengetik bersamaan di bagian berbeda.
+  await appendText(alice, '\nBaris dari Alice.\n');
+  await bob.locator('.cm-content').click();
+  await bob.keyboard.press('Control+End');
+  await bob.keyboard.type('\nBaris dari Bob.\n');
+  for (const page of [alice, bob]) {
+    await expect(page.locator('.cm-content')).toContainText('Baris dari Alice.');
+    await expect(page.locator('.cm-content')).toContainText('Baris dari Bob.');
+  }
+  // Kursor pengguna lain tampil dengan namanya.
+  await expect(alice.locator('.cm-ySelectionInfo').first()).toBeAttached();
+
+  // Satu simpan memuat edit keduanya; status di kedua editor menjadi bersih.
+  await save(alice);
+  await expect(alice.locator('[data-status="saved"]')).toBeVisible();
+  await expect(bob.locator('[data-status="clean"]')).toBeVisible();
+  const saved = await readFileFromApi(request, path);
+  expect(saved).toContain('Baris dari Alice.');
+  expect(saved).toContain('Baris dari Bob.');
+
+  // Mode visual hanya-baca selama ada penulis lain (D-011).
+  await bob.getByRole('button', { name: 'Visual' }).click();
+  await expect(bob.getByTestId('visual-collab-readonly')).toBeVisible();
+});
+
+test('(5) komentar inline dengan mention, tanpa mengubah isi file', async ({ page, request }) => {
+  const path = 'docs/menulis/admonition.md';
+  const before = await readFileFromApi(request, path);
+  await page.addInitScript(() => window.localStorage.setItem('ka:editor-mode', 'source'));
+  await login(page);
+  await openFile(page, path);
+
+  // Pilih satu kata di editor source lalu buat thread dari panel Komentar.
+  await page.getByRole('tab', { name: 'Komentar' }).click();
+  await page.locator('.cm-line').nth(4).dblclick();
+  await page.getByRole('button', { name: 'Komentar baru' }).click();
+  const composer = page.getByLabel('Tulis komentar… ketik @ untuk menyebut seseorang');
+  await composer.pressSequentially('Perlu dicek @Dem');
+  await page.getByRole('option').first().click();
+  await composer.pressSequentially('ya');
+  await page.getByRole('button', { name: 'Kirim' }).click();
+
+  const thread = page.getByTestId('comment-thread');
+  await expect(thread).toHaveCount(1);
+  await expect(thread.locator('span', { hasText: /^@Demo/ })).toBeVisible();
+  await expect(page.locator('.cm-comment-anchor')).toHaveCount(1);
+  await expect(page.getByTestId('mentions')).toContainText('1');
+
+  // Komentar tersimpan di server (bertahan setelah muat ulang) dan file tidak berubah.
+  await page.reload();
+  await page.getByRole('tab', { name: 'Komentar' }).click();
+  await expect(page.getByTestId('comment-thread')).toHaveCount(1);
+  expect(await readFileFromApi(request, path)).toBe(before);
+
+  await page.getByRole('button', { name: 'Selesai' }).click();
+  await expect(page.getByTestId('comment-thread')).toHaveCount(0);
+  await expect(page.locator('.cm-comment-anchor')).toHaveCount(0);
 });

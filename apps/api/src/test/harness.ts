@@ -8,6 +8,8 @@ import type { Services } from '../context.ts';
 import { openDatabase } from '../db/client.ts';
 import { loadEnv } from '../env.ts';
 import { WorkspaceStorage } from '../git/storage.ts';
+import { memoryMailer } from '../mail.ts';
+import { SearchService } from '../search/service.ts';
 
 export interface TestUser {
   id: string;
@@ -29,12 +31,16 @@ export async function createHarness(
     ...envOverrides,
   });
   const { db, close } = await openDatabase(env.DATABASE_URL);
+  const storage = new WorkspaceStorage(env.DATA_DIR);
+  const mailer = memoryMailer();
   const services: Services = {
     env,
     db,
-    auth: createAuth(db, env),
-    storage: new WorkspaceStorage(env.DATA_DIR),
+    auth: createAuth(db, env, mailer),
+    mailer,
+    storage,
     builds: new BuildQueue({ runner: buildRunner, debounceMs: 10 }),
+    search: new SearchService(storage),
   };
   const app = createApp(services);
   let counter = 0;
@@ -86,7 +92,7 @@ export async function createHarness(
     await rm(dataDir, { recursive: true, force: true });
   }
 
-  return { app, services, env, request, signUp, cleanup };
+  return { app, services, env, mailer, request, signUp, cleanup };
 }
 
 export type Harness = Awaited<ReturnType<typeof createHarness>>;

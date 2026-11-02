@@ -9,6 +9,8 @@
     "./preview": "./src/preview/index.ts",
     "./roundtrip": "./src/roundtrip/index.ts",
     "./format": "./src/format.ts",
+    "./lint": "./src/lint.ts",
+    "./site-config": "./src/site-config.ts",
     "./text": "./src/text.ts",
     "./styles.css": "./src/styles.css"
   },
@@ -18,7 +20,6 @@
   },
   "devDependencies": {
     "@knowledge-arch/config": "workspace:*",
-    "@mdx-js/mdx": "^3.1.1",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
     "@types/node": "^24.19.2",
@@ -30,6 +31,7 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
+    "@mdx-js/mdx": "^3.1.1",
     "@types/mdx": "^2.0.14",
     "katex": "^0.19.1",
     "mdast-util-to-string": "^4.0.0",
@@ -42,7 +44,8 @@
     "remark-mdx": "^3.1.1",
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5",
-    "unist-util-visit": "^5.2.0"
+    "unist-util-visit": "^5.2.0",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "react": "^19.3.1"

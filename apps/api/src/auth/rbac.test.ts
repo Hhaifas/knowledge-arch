@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { can, permissions, type Permission, type Role } from './rbac.ts';
 
 const expected: Record<Role, Permission[]> = {
-  viewer: ['workspace:read', 'file:read'],
-  editor: ['workspace:read', 'file:read', 'file:write'],
-  admin: ['workspace:read', 'file:read', 'file:write', 'workspace:update', 'member:manage'],
+  viewer: ['workspace:read', 'file:read', 'comment:write'],
+  editor: ['workspace:read', 'file:read', 'file:write', 'comment:write', 'comment:moderate'],
+  admin: [
+    'workspace:read',
+    'file:read',
+    'file:write',
+    'workspace:update',
+    'member:manage',
+    'comment:write',
+    'comment:moderate',
+  ],
   owner: [...permissions],
 };
 
