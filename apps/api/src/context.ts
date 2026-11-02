@@ -1,3 +1,4 @@
+import type { AiProvider } from './ai/assist.ts';
 import type { Auth, AuthUser } from './auth/auth.ts';
 import type { Role } from './auth/rbac.ts';
 import type { BuildQueue } from './build/queue.ts';
@@ -16,6 +17,8 @@ export interface Services {
   search: SearchService;
   /** null = magic link nonaktif. */
   mailer: Mailer | null;
+  /** null = AI assist nonaktif (D-047). */
+  ai: AiProvider | null;
 }
 
 /** Permintaan yang diautentikasi dengan token API workspace (bukan cookie sesi). */

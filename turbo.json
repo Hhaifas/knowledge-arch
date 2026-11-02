@@ -37,6 +37,8 @@
         "MAIL_FROM",
         "GITHUB_CLIENT_*",
         "GOOGLE_CLIENT_*",
+        "AI_*",
+        "ANTHROPIC_API_KEY",
         "DOCUSAURUS_FASTER",
         "API_ORIGIN",
         "NEXT_PUBLIC_*",

@@ -18,13 +18,19 @@ import {
 import { TEMPLATE_IDS, templateContent } from './templates';
 
 describe('template file baru', () => {
-  it.each(TEMPLATE_IDS)('%s: frontmatter valid dan dokumen bisa dikompilasi', async (id) => {
-    const content = templateContent(id, 'panduan-mulai.md');
+  const cases = TEMPLATE_IDS.flatMap((id) => (['id', 'en'] as const).map((l) => [id, l] as const));
+  it.each(cases)('%s (%s): frontmatter valid dan dokumen bisa dikompilasi', async (id, locale) => {
+    const content = templateContent(id, 'panduan-mulai.md', locale);
     const parsed = parseFrontmatter(content);
     expect(parsed.ok && parsed.values.title).toBe('Panduan mulai');
     expect(parsed.ok && parsed.errors).toEqual({});
     expect(await lintDocument(content, 'md')).toEqual([]);
     expect(await lintDocument(content, 'mdx')).toEqual([]);
+  });
+
+  it('teks template mengikuti bahasa antarmuka', () => {
+    expect(templateContent('tutorial', 'a.md', 'en')).toContain('## Step 1: Prepare');
+    expect(templateContent('tutorial', 'a.md', 'id')).toContain('## Langkah 1: Persiapan');
   });
 });
 

@@ -98,7 +98,7 @@ function LinkList<T extends LinkItem>({
           />
           <input
             aria-label={t('href')}
-            placeholder="https://… atau /path"
+            placeholder={t('hrefPlaceholder')}
             value={item.href}
             disabled={disabled}
             onChange={(e) => set(i, { href: e.target.value } as Partial<T>)}
@@ -224,7 +224,7 @@ function SiteSection({ workspaceId, canEdit }: { workspaceId: string; canEdit: b
               id="site-url"
               value={config.url ?? ''}
               disabled={disabled}
-              placeholder="https://docs.contoh.com"
+              placeholder={t('domainPlaceholder')}
               onChange={(e) => setConfig({ ...config, url: text(e.target.value) })}
             />
           </div>
@@ -450,7 +450,7 @@ function MembersSection({ workspaceId, myRole }: { workspaceId: string; myRole: 
               name="email"
               type="email"
               required
-              placeholder="nama@contoh.com"
+              placeholder={t('emailPlaceholder')}
               aria-label={t('email')}
               className="min-w-48 flex-1"
             />
@@ -681,13 +681,20 @@ export function SettingsView({ workspaceId }: { workspaceId: string }) {
           href={`/w/${workspaceId}`}
           className="flex items-center gap-1 rounded-md px-1.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           title={t('back')}
+          aria-label={t('back')}
         >
           <ChevronLeft className="size-4" />
         </Link>
         <span className="truncate font-medium">{workspace.data?.name ?? '…'}</span>
-        <span className="text-muted-foreground">/ {t('title')}</span>
+        <h1 className="text-sm font-normal text-muted-foreground">
+          <span aria-hidden="true">/ </span>
+          {t('title')}
+        </h1>
       </AppHeader>
-      <main className="mx-auto grid w-full max-w-5xl flex-1 gap-6 px-4 py-8 md:grid-cols-[180px_1fr]">
+      <main
+        id="main"
+        className="mx-auto grid w-full max-w-5xl flex-1 gap-6 px-4 py-8 md:grid-cols-[180px_1fr]"
+      >
         <nav aria-label={t('title')} className="flex gap-1 md:flex-col">
           {visible.map((s) => (
             <button

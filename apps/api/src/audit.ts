@@ -24,7 +24,8 @@ export type AuditAction =
   | 'remote.update'
   | 'remote.delete'
   | 'remote.pull'
-  | 'remote.push';
+  | 'remote.push'
+  | 'ai.assist';
 
 export interface AuditEntry {
   action: AuditAction;

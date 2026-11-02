@@ -21,11 +21,28 @@ export interface DocusaurusRunnerOptions {
   ssgWorkers: number;
   /** null = semua workspace boleh dibangun; selain itu hanya ID ini (SPEC 8). */
   approved: readonly string[] | null;
+  /** Template `baseUrl` situs; `{id}` diganti ID workspace (D-048). Default `/`. */
+  baseUrl?: string;
+}
+
+/** `baseUrl` situs untuk satu workspace dari template (mis. `/{id}/`). */
+export function siteBaseUrl(template: string | undefined, workspaceId: string): string {
+  return (template ?? '/').replaceAll('{id}', workspaceId);
 }
 
 /** Kebijakan SPEC 8: build hanya untuk workspace yang disetujui (bila diaktifkan). */
 export function isBuildApproved(approved: readonly string[] | null, workspaceId: string): boolean {
   return approved === null || approved.includes(workspaceId);
+}
+
+/** Tolak workspace yang belum disetujui sebelum runner apa pun (lokal atau builder) berjalan. */
+export function guardApproved(runner: BuildRunner, approved: readonly string[] | null): BuildRunner {
+  return (workspaceId) =>
+    isBuildApproved(approved, workspaceId)
+      ? runner(workspaceId)
+      : Promise.reject(
+          new Error('Workspace ini belum disetujui untuk build (BUILD_APPROVED_WORKSPACES)'),
+        );
 }
 
 const LOG_TAIL = 4000;
@@ -35,7 +52,8 @@ const LOG_TAIL = 4000;
  * batas waktu (seluruh pohon proses dihentikan) dan memori, env minimal tanpa secret
  * (`KA_ISOLATED_BUILD` membuat reader tidak memuat `.env` root), folder
  * generated sendiri (tidak bentrok dengan dev server), lalu tukar hasil ke data/sites/<id>
- * hanya bila build sukses. Isolasi filesystem dan jaringan butuh container (Fase 6).
+ * hanya bila build sukses. Isolasi filesystem dan jaringan: jalankan di container builder
+ * (`builder-server.ts`, D-048).
  */
 export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildRunner {
   const require = createRequire(path.join(options.readerDir, 'package.json'));
@@ -84,6 +102,7 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
           NODE_OPTIONS: `--max-old-space-size=${options.maxMemoryMb}`,
           KA_ISOLATED_BUILD: '1',
           WORKSPACE_PATH: worktree,
+          READER_BASE_URL: siteBaseUrl(options.baseUrl, workspaceId),
           DOCUSAURUS_GENERATED_FILES_DIR_NAME: path.join(workDir, 'generated'),
           DOCUSAURUS_FASTER: options.faster ? 'true' : 'false',
           DOCUSAURUS_SSG_WORKER_THREAD_COUNT: String(options.ssgWorkers),

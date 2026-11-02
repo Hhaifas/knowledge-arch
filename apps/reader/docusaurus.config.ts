@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type * as Preset from '@docusaurus/preset-classic';
-import type { Config } from '@docusaurus/types';
+import type { Config, Plugin } from '@docusaurus/types';
 import { createExcerpt } from '@docusaurus/utils';
 import {
   rehypePlugins,
@@ -11,7 +11,7 @@ import {
 import { toDocusaurusOverrides } from '@knowledge-arch/mdx-kit/site-config';
 import { stripMdxComments } from '@knowledge-arch/mdx-kit/text';
 import { themes as prismThemes } from 'prism-react-renderer';
-import { loadRootEnv, loadSiteConfig, resolveWorkspace } from './workspace';
+import { loadRootEnv, loadSiteConfig, resolveBaseUrl, resolveWorkspace } from './workspace';
 
 loadRootEnv();
 const workspace = resolveWorkspace();
@@ -36,11 +36,33 @@ const faster =
         gitEagerVcs: true,
       };
 
+// Dicocokkan pada path dengan pemisah '/' (lihat isHeavyLib), aman untuk Windows.
+const HEAVY_LIBS =
+  /\/node_modules\/(?:mermaid|@mermaid-js|langium|chevrotain|@chevrotain|cytoscape[^/]*|d3[^/]*|dagre-d3-es|khroma|katex|vscode-[^/]+)\//;
+const isHeavyLib = (resource = '') => HEAVY_LIBS.test(resource.replaceAll('\\', '/'));
+
+const splitHeavyLibs = (): Plugin => ({
+  name: 'ka-split-heavy-libs',
+  configureWebpack: () => ({
+    optimization: {
+      splitChunks: {
+        cacheGroups: {
+          common: {
+            // nameForCondition() = path resource modul (yang juga dipakai webpack untuk `test`).
+            test: (module: { nameForCondition(): string | null }) =>
+              !isHeavyLib(module.nameForCondition() ?? ''),
+          },
+        },
+      },
+    },
+  }),
+});
+
 const config: Config = {
   title: site.title ?? 'knowledge-arch',
   tagline: site.tagline ?? 'Dokumentasi berbasis Git',
   url: site.url ?? process.env.READER_URL ?? 'http://localhost:3001',
-  baseUrl: '/',
+  baseUrl: resolveBaseUrl(),
   favicon: 'img/favicon.svg',
   // Konten berasal dari pengguna: tautan rusak dilaporkan, tidak menggagalkan build.
   // Pemeriksaan tautan menyeluruh ada di panel Problems studio (Fase 5).
@@ -77,6 +99,12 @@ const config: Config = {
       return result;
     },
   },
+  plugins: [
+    // Lighthouse (Fase 6, D-049): parser Mermaid (langium/chevrotain, d3, cytoscape) dipakai
+    // banyak chunk diagram async sehingga ikut chunk "common" yang dimuat setiap halaman.
+    // Keluarkan dari "common" agar hanya dimuat di halaman yang benar-benar punya diagram.
+    splitHeavyLibs,
+  ],
   themes: [
     '@docusaurus/theme-mermaid',
     [

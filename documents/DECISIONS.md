@@ -548,3 +548,59 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
   - `advanced.disableOriginCheck: false` dipaksa: Better Auth mematikan pemeriksaan origin/`callbackURL` saat `NODE_ENV=test`, sehingga test sebelumnya tidak mencerminkan produksi. Test kini membuktikan `callbackURL` ke origin lain tidak pernah menjadi tujuan redirect.
 - Alasan: Mengikuti stack (Better Auth) tanpa layanan tambahan; fitur yang butuh rahasia eksternal mati dengan aman bila tidak dikonfigurasi.
 - Konsekuensi: Di produksi dengan studio dan API di host berbeda, `BETTER_AUTH_URL` sebaiknya URL publik lewat studio (mis. `https://studio/api`) agar cookie sesi dari callback OAuth/magic link jatuh di host studio; alur OAuth belum diuji dengan kredensial sungguhan (dicatat untuk Fase 6).
+
+## D-047: AI assist di balik feature flag
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 6, SPEC 5.4 no. 15 (opsional, feature flag).
+- Keputusan: `POST /workspaces/:id/ai/assist` (Editor ke atas, rate limit `AI_RATE_LIMIT_PER_MINUTE`, maks. 20.000 karakter) aktif hanya bila `AI_ASSIST=true` dan `ANTHROPIC_API_KEY` diisi; selain itu 404 `ai_disabled`. `GET /features` memberi tahu studio. Messages API Anthropic lewat `fetch` (model default `claude-opus-5-5`, `AI_MODEL`). Teks pengguna dibungkus `<text>` sebagai data; prompt meminta sintaks MDX dipertahankan. Endpoint tidak menulis ke Git; studio menampilkan usulan berdampingan dan hanya menyisipkan bila pengguna menekan "Ganti seleksi" (cari ulang teks asli bila dokumen berubah). Audit `ai.assist` tanpa isi teks.
+- Konsekuensi: Hanya di mode source/split. Teks seleksi dikirim ke pihak ketiga (dinyatakan di dialog).
+
+## D-048: Deploy Docker Compose dan container builder terisolasi (melengkapi D-043)
+
+- Status: Diterima (belum diuji `docker compose up` penuh)
+- Tanggal: 2026-11-02
+- Keputusan:
+  - Satu image (`Dockerfile`) untuk api, builder, studio. API berjalan dengan `tsx` (API mengimpor source TypeScript `mdx-kit`; type stripping Node menolak parameter property), sehingga skrip `build` API dan `tsconfig.build.json` dihapus.
+  - `BUILD_RUNNER=remote`: API meminta build ke service `builder` (`src/builder.ts`, `POST /build`, Bearer `BUILDER_TOKEN`, satu build sekaligus). Builder hanya me-mount `workspaces` (read-only, subpath volume) dan volume situs, tanpa env secret/DB, di jaringan `internal` (tanpa internet), `mem_limit`, `pids_limit`, `cap_drop: ALL`. Persetujuan build tetap ditegakkan API (`guardApproved`).
+  - Situs disajikan nginx di origin terpisah (`:8080/<id>/`, `BUILD_BASE_URL=/{id}/` → `READER_BASE_URL` tervalidasi di reader), tidak pernah dari origin API/studio (JS pengguna). `NEXT_PUBLIC_READER_URL` boleh memuat `{id}`.
+- Konsekuensi: Builder masih bisa membaca worktree workspace lain (read-only). Nilai studio (`API_ORIGIN`, origin preview, URL reader) dibakar saat build image.
+
+## D-049: Performa dan aksesibilitas reader (Lighthouse)
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: PLAN Fase 6, SPEC 10 (Lighthouse reader ≥ 95: performance, accessibility, SEO).
+- Pengukuran: build produksi workspace contoh, disajikan dengan kompresi gzip (seperti nginx produksi), Lighthouse 12.8 preset **desktop**, median 3 run. Profil mobile bawaan (CPU 4x lebih lambat) di laptop pengembang berada di 68–73.
+- Temuan dan perbaikan:
+  - Parser Mermaid (langium/chevrotain, d3, cytoscape) masuk chunk `common` (631 KB) yang dimuat setiap halaman karena dipakai banyak chunk diagram async. Plugin lokal `ka-split-heavy-libs` mengeluarkannya dari `common`.
+  - Checkbox task list GFM tanpa label → plugin rehype `rehypeTaskListLabels` (mdx-kit, dipakai reader dan preview) memberi `aria-label` dari teks item.
+  - Label panah Mermaid tema gelap kurang kontras → CSS reader.
+  - `docusaurus serve` tidak mengompresi (≈1 MB terbuang); nginx produksi harus mengaktifkan gzip/brotli.
+- Hasil (desktop): `/` 97, `/menulis/daftar` 98, `/fitur/tabs` 98 untuk performance; accessibility, best practices, SEO 100 di semua halaman yang diukur.
+- Konsekuensi: Halaman yang memuat diagram Mermaid tetap ~45 (library Mermaid ±1,4 MB dirender di browser). Perbaikan sesungguhnya: render Mermaid ke SVG saat build (butuh browser headless di builder), belum dikerjakan.
+
+## D-050: Audit keamanan Fase 6
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Cakupan dan hasil:
+  - **RBAC:** semua route di bawah `/workspaces/{id}` memakai `requireWorkspace(permission)`. Route tanpa itu (daftar/buat workspace, impor, `/me/mentions`) hanya bekerja atas user sendiri, dan token API tidak bisa menjangkaunya (cek prefix `/workspaces/<id>` di middleware). Kelola token/member/remote butuh sesi (`requireSession`).
+  - **Path dan upload:** normalisasi + penolakan traversal di setiap path (test path-safety); unggahan gambar dicek dari magic bytes (SVG ditolak), batas ukuran per jenis body; impor ZIP dicek ukuran terdeklarasi sebelum dekompresi; remote/impor dengan symlink, submodule, atau path tidak aman ditolak.
+  - **Sandbox MDX:** preview di iframe sandbox origin lain + CSP; impor MDX hanya allowlist. Build: proses terpisah tanpa `.env`/secret (D-043), container builder tanpa internet dan tanpa DB (D-048), persetujuan per workspace.
+  - **Audit log:** semua aksi tulis penting tercatat (file, branch, member, token, remote, build, AI tanpa isi teks).
+  - **Header:** API kini mengirim `secureHeaders` (nosniff, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`); studio sudah punya header sendiri.
+- Risiko tersisa: rate limiter in-memory (satu instance); pemeriksaan host remote tidak mencegah DNS rebinding (D-042); builder bisa membaca worktree workspace lain (read-only); situs hasil build harus disajikan di origin terpisah oleh operator; OAuth belum diuji dengan kredensial sungguhan.
+
+## D-051: `dev:api` memakai `node --watch` (bukan `tsx watch`) dan log start-up eksplisit
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: `pnpm dev:api` tidak pernah membuka port 4000 dan tidak mencetak apa pun, padahal `tsx src/server.ts` dan `tsx watch` yang dijalankan langsung bekerja. Di bawah turbo, proses anak `node ... src/server.ts` ada tetapi tidak mengeksekusi satu baris pun (probe `--import` pun tidak jalan); `--env-mode=loose` tidak mengubah apa pun.
+- Penyebab: `tsx watch` selalu memanggil `process.stdin.on('data')` (fitur "Return untuk rerun") tepat setelah memunculkan anak dengan `stdio: inherit`. Turbo di Windows memberi stdin berupa pipe anonim sinkron; selama induk menunggu baca di pipe itu, proses Node baru yang mewarisinya macet saat inisialisasi stdio. Proses `tsx watch` yang macet inilah yang tertinggal di sesi sebelumnya.
+- Keputusan:
+  - Skrip `dev` API: `node --watch --env-file-if-exists=../../.env --import tsx src/server.ts`. Watch bawaan Node tidak membaca stdin, tetap memantau seluruh graf modul (restart terverifikasi saat `app.ts` diubah), tanpa dependensi baru.
+  - `server.ts` dibungkus `main()`: log per tahap (`[api] ...` dengan waktu sejak start), `API listening on <host>:<port>` saat siap, dan kegagalan apa pun (env tidak valid, DB/migrasi, `EADDRINUSE` dengan petunjuk) dicetak sebagai `[api] API gagal start:` lalu `exit(1)`, bukan proses menggantung.
+  - Env opsional `API_HOST` (alamat bind; kosong = semua interface).
+- Konsekuensi: perubahan `.env` tetap butuh restart manual (sama seperti sebelumnya). `start` dan `seed` tetap `tsx` (tanpa watch, tidak terdampak).

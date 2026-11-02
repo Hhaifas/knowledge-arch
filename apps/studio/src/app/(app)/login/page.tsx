@@ -150,7 +150,7 @@ function LoginForm() {
 export default function LoginPage() {
   const t = useTranslations('auth');
   return (
-    <main className="grid min-h-dvh place-items-center bg-surface px-4">
+    <main id="main" className="grid min-h-dvh place-items-center bg-surface px-4">
       <div className="w-full max-w-sm rounded-lg border border-border bg-background p-6 shadow-md">
         <div className="mb-6">
           <span

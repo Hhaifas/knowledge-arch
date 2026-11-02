@@ -8,7 +8,7 @@ Platform dokumentasi Markdown/MDX berbasis Git.
 
 Spesifikasi: [`documents/SPEC.md`](documents/SPEC.md) · Rencana: [`documents/PLAN.md`](documents/PLAN.md) · Keputusan: [`documents/DECISIONS.md`](documents/DECISIONS.md)
 
-> Status: **Fase 4 (riwayat, branch + publish, alat penulis)**. Kolaborasi realtime menyusul di Fase 5.
+> Status: **Fase 6 (polish dan rilis)**. Semua fitur SPEC sudah ada; lihat `documents/PLAN.md` untuk butir yang belum terverifikasi.
 
 ## Prasyarat
 
@@ -30,16 +30,16 @@ pnpm dev:reader           # http://localhost:3001
 
 ## Perintah
 
-| Perintah         | Fungsi                                 |
-| ---------------- | -------------------------------------- |
-| `pnpm dev`       | Semua app (Turborepo)                  |
-| `pnpm dev:<app>` | Satu app: `api`, `studio`, `reader`    |
-| `pnpm build`     | Build semua                            |
-| `pnpm lint`      | ESLint + Prettier check                |
-| `pnpm format`    | Format semua file dengan Prettier      |
-| `pnpm typecheck` | `tsc --noEmit` di semua package        |
-| `pnpm test`      | Vitest                                 |
-| `pnpm test:e2e`  | Playwright (menyalakan API dan studio) |
+| Perintah         | Fungsi                                                             |
+| ---------------- | ------------------------------------------------------------------ |
+| `pnpm dev`       | Semua app (Turborepo)                                              |
+| `pnpm dev:<app>` | Satu app: `api`, `studio`, `reader`                                |
+| `pnpm build`     | Build semua                                                        |
+| `pnpm lint`      | ESLint + Prettier check                                            |
+| `pnpm format`    | Format semua file dengan Prettier                                  |
+| `pnpm typecheck` | `tsc --noEmit` di semua package                                    |
+| `pnpm test`      | Vitest                                                             |
+| `pnpm test:e2e`  | Playwright (API, studio, reader; termasuk audit aksesibilitas axe) |
 
 Sebelum `pnpm test:e2e` pertama kali: `pnpm exec playwright install chromium`. E2E menyalakan API (dengan data bersih di `e2e/.data`), studio, dan reader sendiri; matikan `dev:api` dan `dev:reader` lebih dulu karena port-nya dipakai.
 
@@ -47,13 +47,22 @@ Sebelum `pnpm test:e2e` pertama kali: `pnpm exec playwright install chromium`. E
 
 ```mermaid
 flowchart LR
-  U[Pengguna] --> S[Studio<br/>Next.js :3002]
-  S -- "/api/* (rewrites)" --> A[API Hono :4000]
+  U[Penulis] --> S[Studio<br/>Next.js :3002]
+  S -- "/api/* + WebSocket /api/collab (rewrites)" --> A[API Hono :4000]
+  S -. iframe sandbox, origin lain .-> P[Preview MDX]
   A --> G[(Git repo per workspace<br/>data/workspaces/ID)]
-  A --> D[(DB metadata<br/>PGlite/Postgres)]
-  G --> R[Reader Docusaurus :3001]
-  V[Pembaca] --> R
+  A --> D[(DB metadata<br/>PGlite / Postgres)]
+  A -- "antrean build (concurrency 1)" --> B[Builder terisolasi<br/>Docusaurus]
+  G -- read-only --> B
+  B --> O[(Situs statis<br/>data/sites/ID)]
+  O --> N[Server statis<br/>origin terpisah :8080]
+  V[Pembaca] --> N
+  G -. dev: WORKSPACE_PATH .-> R[Reader dev :3001]
 ```
+
+- **API adalah satu-satunya pintu tulis ke Git.** Satu simpan = satu commit atas nama user.
+- **Kolaborasi:** Yjs lewat WebSocket `/collab/:workspaceId/*path`; room diisi server dari Git, simpan tetap lewat API (D-039).
+- **Build:** dev memakai dev server Docusaurus (HMR) yang menunjuk worktree; produksi membangun `main` di container builder tanpa secret dan tanpa internet, hasilnya disajikan dari origin terpisah (D-043, D-048).
 
 ## Struktur
 
@@ -86,7 +95,7 @@ Buka `http://localhost:3002` (butuh `pnpm dev:api` dan `pnpm dev:studio`), masuk
 ## API
 
 - Dokumentasi interaktif: `http://localhost:4000/docs` (spec: `/openapi.json`).
-- Auth: Better Auth di `/auth/*` (dari browser lewat studio: `/api/auth/*`). Fase 1: email + password.
+- Auth: Better Auth di `/auth/*` (dari browser lewat studio: `/api/auth/*`). Email + password, magic link, dan OAuth GitHub/Google (bila dikonfigurasi). Token API (`Bearer ka_…`) dibuat di Settings workspace.
 - Peran per workspace: Owner, Admin, Editor, Viewer.
 - Satu simpan = satu commit atas nama user. Kirim `baseSha` (SHA yang terakhir dibaca, atau `null` untuk file baru); bila file sudah berubah, API membalas `409` dengan `currentSha`.
 - Data di `DATA_DIR` (default `data/`):
@@ -118,3 +127,49 @@ $env:WORKSPACE_PATH = '<path dari output seed>'; pnpm dev:reader
 Build produksi per workspace lewat antrean API: `POST /workspaces/:id/build` (concurrency 1, debounce 3 detik, proses terpisah dengan batas waktu dan memori). Status di `GET /workspaces/:id/build/status`, hasil di `data/sites/<id>/`.
 
 Build manual: `pnpm --filter @knowledge-arch/reader build` (memakai Docusaurus Faster bila `DOCUSAURUS_FASTER=true`).
+
+## Fitur opsional
+
+- **AI assist** (Improve / Summarize / Translate pada seleksi di editor source): `AI_ASSIST=true` + `ANTHROPIC_API_KEY`. Usulan selalu ditinjau sebelum diterapkan; teks seleksi dikirim ke Anthropic (D-047).
+- **Magic link / OAuth GitHub & Google:** isi `SMTP_URL` dan `*_CLIENT_ID`/`*_CLIENT_SECRET` (D-046).
+- **Remote Git** (push/pull HTTPS per workspace) di Settings workspace (D-042).
+
+## Deploy (Docker Compose)
+
+Satu image (`Dockerfile`) dipakai untuk `api`, `builder`, dan `studio`; ditambah `postgres` dan `sites` (nginx).
+
+```bash
+cp .env.example .env
+# Wajib (masing-masing >= 32 karakter acak):
+#   BETTER_AUTH_SECRET=...   BUILDER_TOKEN=...
+# Buat dengan: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+docker compose up --build
+docker compose exec api node --import tsx src/scripts/seed.ts   # opsional: user + workspace contoh
+```
+
+| Service  | URL                               | Catatan                                                               |
+| -------- | --------------------------------- | --------------------------------------------------------------------- |
+| studio   | http://localhost:3002             | Preview MDX di http://127.0.0.1:3002 (origin berbeda, D-029)          |
+| api      | http://localhost:4000             | `/health`, `/docs`                                                    |
+| sites    | http://localhost:8080/&lt;id&gt;/ | Situs hasil build, origin terpisah dari studio/API (JS pengguna)      |
+| builder  | (internal)                        | Jaringan `internal`, worktree read-only, tanpa secret/DB, memori 2 GB |
+| postgres | (internal)                        | Volume `ka-pg`                                                        |
+
+Catatan produksi:
+
+- Build hanya untuk workspace yang disetujui: isi `BUILD_APPROVED_WORKSPACES` (ID dipisah koma) atau `BUILD_REQUIRE_APPROVAL=false` bila semua penulis tepercaya.
+- Nilai studio dibakar saat `next build`: ubah build arg `API_ORIGIN`, `STUDIO_ORIGIN`, `NEXT_PUBLIC_PREVIEW_ORIGIN`, `NEXT_PUBLIC_READER_URL` (boleh memuat `{id}`) di `Dockerfile`/compose untuk domain sungguhan, dan pasang HTTPS di reverse proxy di depannya (`TRUST_PROXY=true`).
+- Preview MDX wajib di origin berbeda dari studio (subdomain terpisah), begitu juga situs hasil build.
+- Data: volume `ka-data` (repo Git workspace, sampah) dan `ka-sites`; cadangkan keduanya bersama database.
+
+Tanpa Docker: `pnpm i`, isi `.env` (Postgres di `DATABASE_URL`), `pnpm --filter @knowledge-arch/studio build`, lalu jalankan `pnpm --filter @knowledge-arch/api start` dan `pnpm --filter @knowledge-arch/studio start`. Builder terpisah: `BUILD_RUNNER=remote` + `pnpm --filter @knowledge-arch/api start:builder` di mesin/akun lain.
+
+## Keamanan (ringkas)
+
+- Path dinormalisasi dan dikunci ke root workspace; symlink/submodule dari remote atau impor ditolak.
+- RBAC dicek di setiap endpoint workspace; token API terbatas ke satu workspace dan peran pembuatnya.
+- Preview MDX di iframe sandbox origin lain + CSP; impor MDX hanya dari allowlist.
+- Build Docusaurus (mengeksekusi MDX) di proses/container terpisah tanpa secret, dengan batas waktu dan memori, hanya untuk workspace yang disetujui.
+- Rate limit, batas ukuran unggahan (gambar dicek dari magic bytes, SVG ditolak), audit log untuk aksi penting.
+
+Hasil audit dan batasan yang tersisa: `documents/DECISIONS.md` (D-050).

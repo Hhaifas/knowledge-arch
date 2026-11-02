@@ -324,7 +324,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
               className={cn(!readerPath && 'pointer-events-none opacity-50')}
             >
               <a
-                href={`${READER_URL}${readerPath ?? '/'}`}
+                href={`${READER_URL.replaceAll('{id}', workspaceId)}${readerPath ?? '/'}`}
                 target="_blank"
                 rel="noreferrer"
                 aria-disabled={!readerPath}
@@ -358,6 +358,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
           href="/"
           className="flex items-center gap-1 rounded-md px-1.5 py-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           title={t('header.back')}
+          aria-label={t('header.back')}
         >
           <ChevronLeft className="size-4" />
         </Link>
@@ -418,30 +419,32 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
         </Panel>
         <Separator className="w-px bg-border transition-colors hover:bg-accent data-[separator=active]:bg-accent" />
         <Panel defaultSize="60" minSize="30">
-          {selectedPath ? (
-            <FileEditor
-              key={`${branch}:${selectedPath}`}
-              workspaceId={workspaceId}
-              branch={branch}
-              path={selectedPath}
-              canWrite={canWrite}
-              mode={mode}
-              inspect={inspect}
-              onCloseInspect={() => setInspect(null)}
-              onDirtyChange={setDirty}
-              onModeChange={changeMode}
-              onContentChange={setContent}
-              registerActions={registerActions}
-              onCommentClick={openComment}
-            />
-          ) : (
-            <div className="grid h-full place-items-center p-6 text-center">
-              <div>
-                <p className="font-medium">{t('editor.noFile')}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{t('editor.noFileHint')}</p>
+          <main id="main" tabIndex={-1} className="h-full min-h-0 outline-none">
+            {selectedPath ? (
+              <FileEditor
+                key={`${branch}:${selectedPath}`}
+                workspaceId={workspaceId}
+                branch={branch}
+                path={selectedPath}
+                canWrite={canWrite}
+                mode={mode}
+                inspect={inspect}
+                onCloseInspect={() => setInspect(null)}
+                onDirtyChange={setDirty}
+                onModeChange={changeMode}
+                onContentChange={setContent}
+                registerActions={registerActions}
+                onCommentClick={openComment}
+              />
+            ) : (
+              <div className="grid h-full place-items-center p-6 text-center">
+                <div>
+                  <p className="font-medium">{t('editor.noFile')}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t('editor.noFileHint')}</p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </main>
         </Panel>
         <Separator className="w-px bg-border transition-colors hover:bg-accent data-[separator=active]:bg-accent" />
         <Panel

@@ -9,10 +9,17 @@ const SESSION_COOKIES = ['better-auth.session_token', '__Secure-better-auth.sess
  */
 export function proxy(request: NextRequest) {
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name));
+  const { pathname } = request.nextUrl;
+  // Landing publik untuk pengunjung; yang sudah login langsung ke dashboard.
+  if (pathname === '/welcome') {
+    return hasSession ? NextResponse.redirect(new URL('/', request.url)) : NextResponse.next();
+  }
+  if (!hasSession && pathname === '/') {
+    return NextResponse.redirect(new URL('/welcome', request.url));
+  }
   if (!hasSession) {
     const url = new URL('/login', request.url);
-    const next = request.nextUrl.pathname + request.nextUrl.search;
-    if (next !== '/') url.searchParams.set('next', next);
+    url.searchParams.set('next', pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

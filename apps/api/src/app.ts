@@ -2,11 +2,13 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { Scalar } from '@scalar/hono-api-reference';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
 import { authMethods } from './auth/auth.ts';
 import type { AppEnv, Services } from './context.ts';
 import { handleError, httpError } from './http/errors.ts';
 import { clientIp, sessionMiddleware } from './http/middleware.ts';
 import { rateLimit } from './lib/rate-limit.ts';
+import { aiRoutes } from './routes/ai.ts';
 import { assetRoutes } from './routes/assets.ts';
 import { branchRoutes } from './routes/branches.ts';
 import { buildRoutes } from './routes/builds.ts';
@@ -36,6 +38,16 @@ export function createApp(
 
   // Studio memakai rewrites same-origin (D-013); CORS hanya untuk akses langsung dari studio.
   app.use('*', cors({ origin: env.STUDIO_ORIGIN, credentials: true }));
+  // Header pengerasan (audit Fase 6): nosniff, tanpa framing, tanpa referrer. CORP dimatikan:
+  // gambar diambil studio/preview lewat rewrites dari origin masing-masing.
+  app.use(
+    '*',
+    secureHeaders({
+      crossOriginResourcePolicy: false,
+      crossOriginOpenerPolicy: false,
+      xFrameOptions: 'DENY',
+    }),
+  );
   app.onError(handleError);
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
 
@@ -54,6 +66,8 @@ export function createApp(
   );
   app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
   app.get('/auth-methods', (c) => c.json(authMethods(env, services.mailer)));
+  // Fitur opsional yang aktif (studio menyembunyikan UI fitur yang mati).
+  app.get('/features', (c) => c.json({ aiAssist: services.ai !== null }));
 
   const tooLarge = () => {
     throw httpError(413, 'payload_too_large');
@@ -90,6 +104,7 @@ export function createApp(
   app.route('/', transferRoutes(services, options));
   app.route('/', settingsRoutes(services));
   app.route('/', remoteRoutes(services, options));
+  app.route('/', aiRoutes(services));
 
   app.get('/openapi.json', (c) => {
     const doc = app.getOpenAPI31Document({

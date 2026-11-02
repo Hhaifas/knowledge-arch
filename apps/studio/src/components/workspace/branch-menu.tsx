@@ -207,7 +207,7 @@ function CreateBranchForm({
       <Input
         className="mt-4 font-mono"
         value={name}
-        placeholder="draf/panduan-baru"
+        placeholder={t('namePlaceholder')}
         aria-label={t('name')}
         aria-invalid={touched && !valid}
         autoFocus

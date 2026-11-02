@@ -63,6 +63,10 @@ export interface SourceEditorHandle {
   /** Sorot rentang yang dikomentari (komentar inline). */
   setCommentHighlights(ranges: CommentHighlight[]): void;
   scrollToPos(pos: number): void;
+  /** Teks dokumen pada rentang (offset). */
+  textAt(from: number, to: number): string;
+  /** Ganti rentang sebagai edit pengguna (ikut undo dan kolaborasi), lalu pilih hasilnya. */
+  replace(from: number, to: number, insert: string): void;
 }
 
 const setHighlights = StateEffect.define<CommentHighlight[]>();
@@ -113,6 +117,8 @@ interface Props {
    */
   collab?: SourceCollab | null;
   readOnly?: boolean;
+  /** Label aksesibel area teks (terjemahan). */
+  ariaLabel?: string;
   /** Klik pada teks yang dikomentari. */
   onCommentClick?: (id: string) => void;
 }
@@ -190,6 +196,7 @@ export function SourceEditor({
   onUploadImage,
   collab = null,
   readOnly = false,
+  ariaLabel,
   onCommentClick,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -330,7 +337,10 @@ export function SourceEditor({
             callbacks.current.onTopLineChange?.(v.state.doc.lineAt(block.from).number);
           },
         }),
-        EditorView.contentAttributes.of({ 'aria-label': 'Editor source', spellcheck: 'false' }),
+        EditorView.contentAttributes.of({
+          'aria-label': ariaLabel ?? 'Source',
+          spellcheck: 'false',
+        }),
       ],
     });
     const editor = new EditorView({ state, parent: host.current });
@@ -342,6 +352,18 @@ export function SourceEditor({
       },
       setCommentHighlights(ranges) {
         editor.dispatch({ effects: setHighlights.of(ranges) });
+      },
+      textAt(from, to) {
+        return editor.state.sliceDoc(from, to);
+      },
+      replace(from, to, insert) {
+        editor.dispatch({
+          changes: { from, to, insert },
+          selection: { anchor: from, head: from + insert.length },
+          userEvent: 'input',
+          scrollIntoView: true,
+        });
+        editor.focus();
       },
       scrollToPos(pos) {
         const at = Math.min(pos, editor.state.doc.length);
@@ -367,7 +389,7 @@ export function SourceEditor({
     };
     // Sengaja tidak bergantung pada `value`: nilai awal dipakai sekali, perubahan nilai dari
     // luar ditangani efek di bawah, dan file lain dirender sebagai komponen baru (key).
-  }, [format, collab, readOnly]);
+  }, [format, collab, readOnly, ariaLabel]);
 
   // Sinkronkan perubahan dari luar (mis. muat versi server) tanpa membuat ulang editor.
   useEffect(() => {

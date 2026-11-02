@@ -8,7 +8,8 @@
     "rename": "Ganti nama",
     "loading": "Memuat…",
     "retry": "Coba lagi",
-    "errorGeneric": "Terjadi kesalahan: {message}"
+    "errorGeneric": "Terjadi kesalahan: {message}",
+    "skipToContent": "Lompat ke konten utama"
   },
   "auth": {
     "title": "Masuk ke Studio",
@@ -59,7 +60,10 @@
     "buildQueued": "Build reader masuk antrean",
     "buildSuccess": "Build reader selesai",
     "buildFailed": "Build reader gagal: {message}",
-    "back": "Semua workspace"
+    "back": "Semua workspace",
+    "switchLanguage": "Ganti bahasa",
+    "userMenu": "Menu akun {name}",
+    "menu": "Menu akun"
   },
   "explorer": {
     "title": "File",
@@ -127,7 +131,9 @@
       "viewDiff": "Lihat perbedaan",
       "removed": "File ini sudah dihapus atau dipindah di branch ini. Menyimpan akan ditolak.",
       "visualReadOnly": "Ada pengguna lain di file ini: mode Visual hanya-baca. Edit bersama di mode Source."
-    }
+    },
+    "sourceLabel": "Editor source",
+    "modeLabel": "Mode editor"
   },
   "conflict": {
     "title": "File sudah berubah",
@@ -225,7 +231,8 @@
     "deleted": "Branch {name} dihapus",
     "changedSinceLoaded": "Branch berubah sejak dimuat. Daftar branch diperbarui; coba lagi.",
     "cancel": "Batal",
-    "failed": "Gagal: {message}"
+    "failed": "Gagal: {message}",
+    "namePlaceholder": "draf/panduan-baru"
   },
   "publish": {
     "title": "Publish {branch} ke main",
@@ -431,7 +438,8 @@
       "too_large": "Isi impor terlalu besar.",
       "too_many_files": "Terlalu banyak file (maks. 5000).",
       "payload_too_large": "Berkas ZIP terlalu besar."
-    }
+    },
+    "githubPlaceholder": "https://github.com/pemilik/repo"
   },
   "settings": {
     "title": "Pengaturan",
@@ -478,7 +486,9 @@
       "commitHint": "Disimpan sebagai commit knowledge-arch.config.json di branch main; tampil di reader pada build berikutnya.",
       "save": "Simpan pengaturan situs",
       "saved": "Pengaturan situs tersimpan.",
-      "saveFailed": "Gagal menyimpan: {message}"
+      "saveFailed": "Gagal menyimpan: {message}",
+      "hrefPlaceholder": "https://… atau /path",
+      "domainPlaceholder": "https://docs.contoh.com"
     },
     "members": {
       "add": "Tambah member",
@@ -497,7 +507,8 @@
       "userNotFound": "Tidak ada pengguna dengan email itu.",
       "exists": "Pengguna itu sudah menjadi member.",
       "lastOwner": "Workspace harus punya minimal satu Owner.",
-      "ownerOnly": "Hanya Owner yang bisa memberi atau mencabut peran Owner."
+      "ownerOnly": "Hanya Owner yang bisa memberi atau mencabut peran Owner.",
+      "emailPlaceholder": "nama@contoh.com"
     },
     "tokens": {
       "create": "Buat token",
@@ -553,7 +564,84 @@
         "remote_failed": "Remote tidak bisa dihubungi atau menolak akses.",
         "invalid_remote_url": "URL remote tidak diizinkan.",
         "remote_token_unreadable": "Token tersimpan tidak bisa dibuka (secret server berubah); isi ulang token."
-      }
+      },
+      "urlPlaceholder": "https://github.com/tim/dokumen.git"
     }
+  },
+  "meta": {
+    "description": "Tulis dan kelola dokumentasi Markdown/MDX berbasis Git."
+  },
+  "ai": {
+    "label": "AI",
+    "improve": "Perbaiki tulisan",
+    "summarize": "Ringkas",
+    "translate": "Terjemahkan",
+    "translateTo": "Terjemahkan ke {language}",
+    "language": {
+      "id": "Bahasa Indonesia",
+      "en": "Inggris"
+    },
+    "selectFirst": "Pilih teks di editor source terlebih dahulu.",
+    "tooLong": "Seleksi terlalu panjang (maks. {max} karakter).",
+    "rateLimited": "Terlalu banyak permintaan AI. Coba lagi sebentar lagi.",
+    "failed": "AI assist gagal. Coba lagi.",
+    "stale": "Teks yang dipilih sudah berubah; usulan tidak diterapkan.",
+    "reviewHint": "Periksa usulan sebelum menerapkannya. Teks seleksi dikirim ke penyedia AI.",
+    "original": "Asli",
+    "result": "Usulan",
+    "discard": "Buang",
+    "accept": "Ganti seleksi"
+  },
+  "landing": {
+    "navLabel": "Navigasi utama",
+    "signIn": "Masuk",
+    "badge": "Markdown + MDX · Berbasis Git",
+    "title": "Dokumentasi yang nyaman ditulis dan rapi dibaca",
+    "subtitle": "Studio untuk menulis Markdown/MDX dengan editor visual dan source, lalu terbitkan ke situs Docusaurus. Setiap perubahan adalah commit Git.",
+    "cta": "Mulai menulis",
+    "ctaSecondary": "Lihat fitur",
+    "featuresTitle": "Semua yang dibutuhkan tim dokumentasi",
+    "features": {
+      "editor": {
+        "title": "Visual, source, dan split",
+        "body": "Editor WYSIWYG dan CodeMirror untuk file yang sama, tanpa mengubah isi dokumen diam-diam."
+      },
+      "mermaid": {
+        "title": "Mermaid, tabel, admonition",
+        "body": "Diagram dengan pratinjau langsung, tabel GFM, math KaTeX, dan komponen Tabs."
+      },
+      "branches": {
+        "title": "Draf lewat branch",
+        "body": "Edit di branch, tinjau diff, lalu publish ke main seperti pull request ringan."
+      },
+      "history": {
+        "title": "Riwayat dan restore",
+        "body": "Timeline commit per file, diff berdampingan, blame, dan pulihkan versi lama."
+      },
+      "collab": {
+        "title": "Kolaborasi realtime",
+        "body": "Lihat kursor rekan, komentar inline, dan mention tanpa kehilangan data."
+      },
+      "search": {
+        "title": "Pencarian dan pemeriksaan",
+        "body": "Cari seluruh workspace, temukan tautan rusak, gambar hilang, dan frontmatter tidak valid."
+      }
+    },
+    "stepsTitle": "Cara kerjanya",
+    "steps": {
+      "write": {
+        "title": "Tulis",
+        "body": "Buat dokumen dari template, sisipkan diagram dan gambar lewat menu /."
+      },
+      "review": {
+        "title": "Tinjau",
+        "body": "Kerjakan di branch, bandingkan perubahan, dan diskusikan lewat komentar."
+      },
+      "publish": {
+        "title": "Terbitkan",
+        "body": "Publish ke main; situs Docusaurus dibangun ulang otomatis."
+      }
+    },
+    "footer": "Sumber kebenaran: repo Git Anda."
   }
 }

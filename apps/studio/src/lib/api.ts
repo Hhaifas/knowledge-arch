@@ -43,6 +43,8 @@ export interface BuildStatus {
   error: string | null;
 }
 
+export type AiAction = 'improve' | 'summarize' | 'translate';
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -320,6 +322,9 @@ export const api = {
   deleteComment: (id: string, commentId: string) =>
     request<{ deleted: true }>('DELETE', ws(id, `/comments/${commentId}`)),
   mentions: () => request<{ mentions: Mention[] }>('GET', '/me/mentions'),
+  features: () => request<{ aiAssist: boolean }>('GET', '/features'),
+  aiAssist: (id: string, input: { action: AiAction; text: string; language: 'id' | 'en' }) =>
+    request<{ text: string }>('POST', ws(id, '/ai/assist'), input),
   search: (
     id: string,
     input: {

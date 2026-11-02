@@ -52,7 +52,7 @@ pnpm test              # vitest (satu proses di root, D-020)
 pnpm test:e2e          # playwright: menyalakan api+studio+reader sendiri (matikan dev:api/dev:reader dulu)
 pnpm --filter @knowledge-arch/api db:generate   # buat migrasi dari src/db/schema.ts
 pnpm seed              # user demo + workspace "contoh" dari examples/sample-workspace
-docker compose up      # full stack (menyusul di Fase 6, D-014)
+docker compose up --build   # full stack: isi BETTER_AUTH_SECRET + BUILDER_TOKEN di .env dulu (D-048)
 ```
 
 Perbarui bagian ini jika perintah berubah.

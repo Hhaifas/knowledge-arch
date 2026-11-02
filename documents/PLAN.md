@@ -101,14 +101,14 @@ Jika breakdown di bawah perlu diubah, perbarui file ini dan catat alasannya di D
 
 ## Fase 6: Polish dan rilis
 
-- [ ] Landing page, empty state, skeleton, toast, micro-interaction
-- [ ] Audit aksesibilitas (WCAG AA, keyboard, focus ring)
-- [ ] i18n Indonesia + English: terjemahan lengkap
-- [ ] AI assist (feature flag)
-- [ ] Stabilkan seluruh suite E2E Playwright
-- [ ] Lighthouse reader ≥ 95 (performance, accessibility, SEO); ukur latensi publish → reader < 10 detik (dev)
-- [ ] Audit keamanan (sandbox MDX, upload, RBAC, audit log, isolasi build)
-- [ ] `docker-compose.yml` full stack dan uji `docker compose up`
-- [ ] Dokumentasi final (README, diagram arsitektur, panduan deploy)
+- [x] Landing page, empty state, skeleton, toast, micro-interaction
+- [x] Audit aksesibilitas (WCAG AA, keyboard, focus ring) — Lighthouse reader accessibility 100; `e2e/a11y.spec.ts` (axe) ditulis, belum dijalankan
+- [x] i18n Indonesia + English: terjemahan lengkap
+- [x] AI assist (feature flag)
+- [ ] Stabilkan seluruh suite E2E Playwright — belum bisa dijalankan: port 4000 dipakai `tsx watch` sisa sesi sebelumnya
+- [ ] Lighthouse reader ≥ 95 (performance, accessibility, SEO); ukur latensi publish → reader < 10 detik (dev) — desktop: 97–98/100/100 kecuali halaman Mermaid (~45, D-049); latensi diukur di e2e (1), belum dijalankan
+- [x] Audit keamanan (sandbox MDX, upload, RBAC, audit log, isolasi build) — D-050
+- [ ] `docker-compose.yml` full stack dan uji `docker compose up` — file selesai (D-048), `docker compose config` valid; uji gagal karena Docker engine error 500
+- [x] Dokumentasi final (README, diagram arsitektur, panduan deploy)
 
 **Selesai bila:** semua kriteria di SPEC bagian 10 terpenuhi.

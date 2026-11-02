@@ -32,7 +32,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   useEffect,
   useMemo,
@@ -92,6 +92,7 @@ export function Explorer({
   onDeleted,
 }: Props) {
   const t = useTranslations();
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const treeQuery = useQuery({
     queryKey: ['tree', workspaceId, branch],
@@ -149,7 +150,9 @@ export function Explorer({
       const fileName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.md`;
       const filePath = joinPath(dir, fileName);
       await api.writeFile(workspaceId, filePath, {
-        content: isDocument(filePath) ? templateContent(template, fileName) : '',
+        content: isDocument(filePath)
+          ? templateContent(template, fileName, locale === 'en' ? 'en' : 'id')
+          : '',
         baseSha: null,
         branch,
       });

@@ -51,3 +51,18 @@ export function loadSiteConfig(root: string): SiteConfig {
 ${parsed.error}`);
   return {};
 }
+
+const BASE_URL = /^\/(?:[A-Za-z0-9_-]+\/)*$/;
+
+/**
+ * `baseUrl` Docusaurus dari `READER_BASE_URL` (mis. `/<workspace-id>/` saat situs disajikan
+ * di bawah path, D-048). Nilai tidak valid ditolak agar env tidak bisa menyuntik apa pun.
+ */
+export function resolveBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const value = env.READER_BASE_URL?.trim();
+  if (!value) return '/';
+  if (!BASE_URL.test(value)) {
+    throw new Error(`READER_BASE_URL tidak valid: ${JSON.stringify(value)} (contoh: /docs/)`);
+  }
+  return value;
+}

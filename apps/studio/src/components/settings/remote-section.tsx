@@ -112,7 +112,7 @@ export function RemoteSection({ workspaceId, myRole }: { workspaceId: string; my
                   required
                   defaultValue={data.url ?? ''}
                   disabled={!canConfigure}
-                  placeholder="https://github.com/tim/dokumen.git"
+                  placeholder={t('urlPlaceholder')}
                 />
               </div>
               <div className="space-y-1">

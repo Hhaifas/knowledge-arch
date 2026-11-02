@@ -198,8 +198,9 @@ describe('VisualEditor', () => {
 });
 
 describe('template dan slash menu aman di editor visual', () => {
-  it.each(TEMPLATE_IDS)('template %s dibuka di visual tanpa perubahan', async (id) => {
-    const content = templateContent(id, 'catatan.md');
+  const cases = TEMPLATE_IDS.flatMap((id) => (['id', 'en'] as const).map((l) => [id, l] as const));
+  it.each(cases)('template %s (%s) dibuka di visual tanpa perubahan', async (id, locale) => {
+    const content = templateContent(id, 'catatan.md', locale);
     const session = new VisualSession(content, 'md');
     expect(session.init(await exportUnedited(session))).toEqual({ ok: true });
   });

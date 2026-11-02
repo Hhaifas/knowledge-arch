@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-// src/env.ts dan dist/env.js sama-sama tiga tingkat di bawah root repo.
+// src/env.ts tiga tingkat di bawah root repo.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const DEV_AUTH_SECRET = 'dev-only-secret-ganti-di-produksi-0000000000';
@@ -17,6 +17,8 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    /** Alamat bind API. Kosong = semua interface (IPv4 dan IPv6). */
+    API_HOST: z.string().min(1).optional(),
     STUDIO_ORIGIN: z.url().default('http://localhost:3002'),
     /** Root data: workspaces/, sites/, db/, trash/ (D-002). */
     DATA_DIR: z.string().min(1).default(path.join(repoRoot, 'data')),
@@ -83,6 +85,20 @@ const envSchema = z
       ),
     /** Docusaurus Faster (rspack + swc) untuk build antrean (D-025). */
     DOCUSAURUS_FASTER: booleanFlag('true'),
+    /** `local` = proses anak API; `remote` = container builder terisolasi (D-048). */
+    BUILD_RUNNER: z.enum(['local', 'remote']).default('local'),
+    BUILDER_URL: z.url().optional(),
+    BUILDER_TOKEN: z.string().min(32).optional(),
+    /** Template `baseUrl` situs hasil build; `{id}` = ID workspace (D-048). */
+    BUILD_BASE_URL: z
+      .string()
+      .regex(/^\/(?:(?:[A-Za-z0-9_-]+|\{id\})\/)*$/, 'Contoh: / atau /{id}/')
+      .default('/'),
+    /** Feature flag AI assist (SPEC 5.4 no. 15, D-047); butuh ANTHROPIC_API_KEY. */
+    AI_ASSIST: booleanFlag('false'),
+    ANTHROPIC_API_KEY: z.string().optional(),
+    AI_MODEL: z.string().min(1).default('claude-opus-5-5'),
+    AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(10),
   })
   .transform((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.BETTER_AUTH_SECRET) {
@@ -90,6 +106,14 @@ const envSchema = z
         code: 'custom',
         path: ['BETTER_AUTH_SECRET'],
         message: 'Wajib diisi (minimal 32 karakter) di produksi',
+      });
+      return z.NEVER;
+    }
+    if (env.BUILD_RUNNER === 'remote' && (!env.BUILDER_URL || !env.BUILDER_TOKEN)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BUILDER_URL'],
+        message: 'BUILD_RUNNER=remote butuh BUILDER_URL dan BUILDER_TOKEN',
       });
       return z.NEVER;
     }

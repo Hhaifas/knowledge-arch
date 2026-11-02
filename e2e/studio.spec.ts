@@ -47,6 +47,28 @@ test('(1) buat file → edit di source → simpan → tampil di reader', async (
     });
   }).toPass({ timeout: 90_000, intervals: [2_000] });
   await expect(readerPage.getByText('Paragraf yang ditulis di editor source.')).toBeVisible();
+
+  // SPEC 10: edit berikutnya tampil di reader dev < 10 detik setelah disimpan.
+  const second = `Revisi ${Date.now()}`;
+  await appendText(
+    page,
+    `
+${second}
+`,
+  );
+  await save(page);
+  await expect(page.locator('[data-status="saved"]')).toBeVisible();
+  const savedAt = Date.now();
+  await expect(async () => {
+    await readerPage.reload();
+    await expect(readerPage.getByText(second)).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000, intervals: [250] });
+  const latency = Date.now() - savedAt;
+  test
+    .info()
+    .annotations.push({ type: 'latensi simpan → reader (ms)', description: String(latency) });
+  console.log(`Latensi simpan → reader dev: ${latency} ms`);
+  expect(latency).toBeLessThan(10_000);
 });
 
 test('(2) konflik edit: penyimpan kedua ditanya, tidak ada yang tertimpa diam-diam', async ({

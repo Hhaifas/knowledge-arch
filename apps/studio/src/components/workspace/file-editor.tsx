@@ -37,6 +37,7 @@ import {
 } from '@/lib/assets';
 import { SLASH_COMMANDS, type SlashCommand } from '@/lib/slash-commands';
 import type { UnsafeInfo } from '@/components/visual/visual-editor';
+import { AiAssistMenu, useFeatures } from './ai-assist';
 import { BlameView } from './blame-view';
 import { ConflictDialog } from './conflict-dialog';
 import { DiffView } from './diff-view';
@@ -211,6 +212,7 @@ export function FileEditor({
   const [topLine, setTopLine] = useState(1);
   const [problems, setProblems] = useState(0);
   const editor = useRef<SourceEditorHandle | null>(null);
+  const features = useFeatures();
   const format = formatOf(path);
   // File yang tidak aman dibuka di visual dibuka di source dengan peringatan (SPEC 5.3).
   const [visualBlocked, setVisualBlocked] = useState<UnsafeInfo | null>(null);
@@ -396,6 +398,7 @@ export function FileEditor({
       slashLabels={slashLabels}
       collab={sourceCollab}
       readOnly={!canWrite}
+      ariaLabel={t('editor.sourceLabel')}
       {...(onCommentClick && { onCommentClick })}
       {...(canWrite && { onUploadImage: uploadForSource })}
     />
@@ -421,9 +424,16 @@ export function FileEditor({
             enabled={collabEnabled}
             onToggle={() => setCollabEnabled(!collabEnabled)}
           />
+          {features.data?.aiAssist && canWrite ? (
+            <AiAssistMenu
+              workspaceId={workspaceId}
+              target={() => editor.current}
+              disabled={effectiveMode !== 'source' && effectiveMode !== 'split'}
+            />
+          ) : null}
           <div
             role="group"
-            aria-label="Mode"
+            aria-label={t('editor.modeLabel')}
             className="flex rounded-md border border-border p-0.5"
           >
             {EDITOR_MODES.map((value) => {

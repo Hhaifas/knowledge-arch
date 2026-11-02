@@ -124,7 +124,7 @@ export function ImportDialog() {
                   id="import-url"
                   name="url"
                   required
-                  placeholder="https://github.com/pemilik/repo"
+                  placeholder={t('githubPlaceholder')}
                   pattern="https://github\.com/.+/.+"
                 />
               </div>

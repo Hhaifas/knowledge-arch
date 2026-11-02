@@ -2,7 +2,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { defaultWorkspacePath, loadRootEnv, loadSiteConfig, resolveWorkspace } from '../workspace';
+import {
+  defaultWorkspacePath,
+  loadRootEnv,
+  loadSiteConfig,
+  resolveBaseUrl,
+  resolveWorkspace,
+} from '../workspace';
 
 describe('resolveWorkspace', () => {
   it('memakai workspace contoh bila WORKSPACE_PATH kosong', () => {
@@ -53,5 +59,19 @@ describe('loadRootEnv', () => {
     loadRootEnv({ KA_ISOLATED_BUILD: '1' });
     expect(load).not.toHaveBeenCalled();
     load.mockRestore();
+  });
+});
+
+describe('resolveBaseUrl', () => {
+  it('default / dan menerima path aman', () => {
+    expect(resolveBaseUrl({})).toBe('/');
+    expect(resolveBaseUrl({ READER_BASE_URL: '/0e2e-ab_1/' })).toBe('/0e2e-ab_1/');
+    expect(resolveBaseUrl({ READER_BASE_URL: '/a/b/' })).toBe('/a/b/');
+  });
+
+  it('menolak nilai yang tidak aman', () => {
+    for (const bad of ['docs/', '/docs', '//evil/', '/../', "/a'/", '/a b/']) {
+      expect(() => resolveBaseUrl({ READER_BASE_URL: bad }), bad).toThrow(/tidak valid/);
+    }
   });
 });

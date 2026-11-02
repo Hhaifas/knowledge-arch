@@ -14,8 +14,8 @@ import { Check, Languages, LogOut, Monitor, Moon, Sun, UserRound } from 'lucide-
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import { LOCALE_COOKIE, type Locale } from '@/i18n/locales';
 import { auth } from '@/lib/auth';
+import { useSetLocale } from './language-switch';
 
 export function useSession() {
   return useQuery({ queryKey: ['session'], queryFn: auth.getSession, staleTime: 60_000 });
@@ -29,10 +29,7 @@ export function UserMenu() {
   const { theme, setTheme } = useTheme();
   const { data: user } = useSession();
 
-  const setLocale = (next: Locale) => {
-    document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    router.refresh();
-  };
+  const setLocale = useSetLocale();
 
   const signOut = async () => {
     await auth.signOut().catch(() => undefined);
@@ -49,7 +46,11 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={user?.name ?? 'Menu'}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={user ? t('header.userMenu', { name: user.name }) : t('header.menu')}
+        >
           <UserRound />
         </Button>
       </DropdownMenuTrigger>
@@ -72,7 +73,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuLabel>{t('header.language')}</DropdownMenuLabel>
         {(['id', 'en'] as const).map((value) => (
-          <DropdownMenuItem key={value} onSelect={() => setLocale(value)}>
+          <DropdownMenuItem key={value} lang={value} onSelect={() => setLocale(value)}>
             <Languages />
             {value === 'id' ? 'Bahasa Indonesia' : 'English'}
             {locale === value ? <Check className="ml-auto" /> : null}

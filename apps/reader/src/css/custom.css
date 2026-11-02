@@ -302,3 +302,9 @@ body {
     transition: none;
   }
 }
+
+/* Label panah Mermaid tema gelap (#ccc di atas #585858) kurang kontras untuk WCAG AA. */
+[data-theme='dark'] .docusaurus-mermaid-container .edgeLabel,
+[data-theme='dark'] .docusaurus-mermaid-container .edgeLabel p {
+  color: #fafafa !important;
+}

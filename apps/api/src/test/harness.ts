@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import type { AiProvider } from '../ai/assist.ts';
 import { createApp } from '../app.ts';
 import { createAuth } from '../auth/auth.ts';
 import { BuildQueue, type BuildRunner } from '../build/queue.ts';
@@ -21,6 +22,7 @@ export interface TestUser {
 export async function createHarness(
   envOverrides: Record<string, string> = {},
   buildRunner: BuildRunner = () => Promise.resolve({ commit: 'test' }),
+  ai: AiProvider | null = null,
 ) {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'ka-api-'));
   const env = loadEnv({
@@ -41,6 +43,7 @@ export async function createHarness(
     storage,
     builds: new BuildQueue({ runner: buildRunner, debounceMs: 10 }),
     search: new SearchService(storage),
+    ai,
   };
   const app = createApp(services);
   let counter = 0;

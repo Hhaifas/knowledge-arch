@@ -8,7 +8,8 @@
     "rename": "Rename",
     "loading": "Loading…",
     "retry": "Retry",
-    "errorGeneric": "Something went wrong: {message}"
+    "errorGeneric": "Something went wrong: {message}",
+    "skipToContent": "Skip to main content"
   },
   "auth": {
     "title": "Sign in to Studio",
@@ -59,7 +60,10 @@
     "buildQueued": "Reader build queued",
     "buildSuccess": "Reader build finished",
     "buildFailed": "Reader build failed: {message}",
-    "back": "All workspaces"
+    "back": "All workspaces",
+    "switchLanguage": "Change language",
+    "userMenu": "Account menu for {name}",
+    "menu": "Account menu"
   },
   "explorer": {
     "title": "Files",
@@ -127,7 +131,9 @@
       "viewDiff": "View changes",
       "removed": "This file was deleted or moved on this branch. Saving will be rejected.",
       "visualReadOnly": "Other people are in this file: Visual mode is read only. Edit together in Source mode."
-    }
+    },
+    "sourceLabel": "Source editor",
+    "modeLabel": "Editor mode"
   },
   "conflict": {
     "title": "This file has changed",
@@ -225,7 +231,8 @@
     "deleted": "Branch {name} deleted",
     "changedSinceLoaded": "The branch changed since it was loaded. The list was refreshed; try again.",
     "cancel": "Cancel",
-    "failed": "Failed: {message}"
+    "failed": "Failed: {message}",
+    "namePlaceholder": "draft/new-guide"
   },
   "publish": {
     "title": "Publish {branch} to main",
@@ -431,7 +438,8 @@
       "too_large": "Import is too large.",
       "too_many_files": "Too many files (max 5000).",
       "payload_too_large": "ZIP file is too large."
-    }
+    },
+    "githubPlaceholder": "https://github.com/owner/repo"
   },
   "settings": {
     "title": "Settings",
@@ -478,7 +486,9 @@
       "commitHint": "Saved as a commit of knowledge-arch.config.json on main; shows in the reader on the next build.",
       "save": "Save site settings",
       "saved": "Site settings saved.",
-      "saveFailed": "Save failed: {message}"
+      "saveFailed": "Save failed: {message}",
+      "hrefPlaceholder": "https://… or /path",
+      "domainPlaceholder": "https://docs.example.com"
     },
     "members": {
       "add": "Add member",
@@ -497,7 +507,8 @@
       "userNotFound": "No user with that email.",
       "exists": "That user is already a member.",
       "lastOwner": "A workspace needs at least one Owner.",
-      "ownerOnly": "Only an Owner can grant or revoke the Owner role."
+      "ownerOnly": "Only an Owner can grant or revoke the Owner role.",
+      "emailPlaceholder": "name@example.com"
     },
     "tokens": {
       "create": "Create token",
@@ -553,7 +564,84 @@
         "remote_failed": "The remote could not be reached or denied access.",
         "invalid_remote_url": "This remote URL is not allowed.",
         "remote_token_unreadable": "The saved token cannot be decrypted (server secret changed); enter it again."
-      }
+      },
+      "urlPlaceholder": "https://github.com/team/docs.git"
     }
+  },
+  "meta": {
+    "description": "Write and manage Git-based Markdown/MDX documentation."
+  },
+  "ai": {
+    "label": "AI",
+    "improve": "Improve writing",
+    "summarize": "Summarize",
+    "translate": "Translate",
+    "translateTo": "Translate to {language}",
+    "language": {
+      "id": "Indonesian",
+      "en": "English"
+    },
+    "selectFirst": "Select some text in the source editor first.",
+    "tooLong": "Selection is too long (max {max} characters).",
+    "rateLimited": "Too many AI requests. Try again shortly.",
+    "failed": "AI assist failed. Please try again.",
+    "stale": "The selected text has changed; the suggestion was not applied.",
+    "reviewHint": "Review the suggestion before applying it. The selected text is sent to the AI provider.",
+    "original": "Original",
+    "result": "Suggestion",
+    "discard": "Discard",
+    "accept": "Replace selection"
+  },
+  "landing": {
+    "navLabel": "Main navigation",
+    "signIn": "Sign in",
+    "badge": "Markdown + MDX · Git-based",
+    "title": "Documentation that is pleasant to write and clean to read",
+    "subtitle": "A studio for writing Markdown/MDX with visual and source editors, published to a Docusaurus site. Every change is a Git commit.",
+    "cta": "Start writing",
+    "ctaSecondary": "See features",
+    "featuresTitle": "Everything a docs team needs",
+    "features": {
+      "editor": {
+        "title": "Visual, source, and split",
+        "body": "A WYSIWYG editor and CodeMirror on the same file, without silently rewriting your document."
+      },
+      "mermaid": {
+        "title": "Mermaid, tables, admonitions",
+        "body": "Diagrams with live preview, GFM tables, KaTeX math, and Tabs components."
+      },
+      "branches": {
+        "title": "Drafts on branches",
+        "body": "Edit on a branch, review the diff, then publish to main like a lightweight pull request."
+      },
+      "history": {
+        "title": "History and restore",
+        "body": "Per-file commit timeline, side-by-side diffs, blame, and restoring old versions."
+      },
+      "collab": {
+        "title": "Real-time collaboration",
+        "body": "See teammates’ cursors, inline comments, and mentions without losing data."
+      },
+      "search": {
+        "title": "Search and checks",
+        "body": "Search the whole workspace and find broken links, missing images, and invalid frontmatter."
+      }
+    },
+    "stepsTitle": "How it works",
+    "steps": {
+      "write": {
+        "title": "Write",
+        "body": "Create documents from templates and insert diagrams and images with the / menu."
+      },
+      "review": {
+        "title": "Review",
+        "body": "Work on a branch, compare changes, and discuss with comments."
+      },
+      "publish": {
+        "title": "Publish",
+        "body": "Publish to main; the Docusaurus site rebuilds automatically."
+      }
+    },
+    "footer": "Source of truth: your Git repository."
   }
 }
