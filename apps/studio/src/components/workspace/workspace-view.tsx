@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, cn } from '@knowledge-arch/ui/react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft,
   ExternalLink,
@@ -21,11 +21,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels';
 import { toast } from 'sonner';
 import { AppHeader } from '@/components/app-header';
-import { DEFAULT_BRANCH, api } from '@/lib/api';
+import { DEFAULT_BRANCH, api, type BuildStatus } from '@/lib/api';
 import { branchFromQuery } from '@/lib/branches';
 import { dirname, isDocument, isSameOrInside } from '@/lib/paths';
-import { readerPathFor } from '@/lib/reader-url';
+import { DEFAULT_READER_URL, readerPathFor, readerSiteUrl } from '@/lib/reader-url';
 import { BranchMenu } from './branch-menu';
+import { BuildStatusBadge } from './build-status';
 import { CommandPalette, type PaletteActions } from './command-palette';
 import { Explorer, type NameDialog } from './explorer';
 import {
@@ -43,7 +44,8 @@ import { ProblemsPanel, useProblems } from './problems-panel';
 import { PublishDialog } from './publish-dialog';
 import { SearchDialog } from './search-dialog';
 
-const READER_URL = process.env.NEXT_PUBLIC_READER_URL ?? 'http://localhost:3001';
+// Situs hasil build workspace, bukan dev server reader (D-054).
+const READER_URL = process.env.NEXT_PUBLIC_READER_URL || DEFAULT_READER_URL;
 
 const SIDE_TABS = ['outline', 'properties', 'history', 'comments', 'problems'] as const;
 type SideTab = (typeof SIDE_TABS)[number];
@@ -65,39 +67,62 @@ function store(key: string, value: string) {
   }
 }
 
+const isBuildActive = (status: BuildStatus | undefined) =>
+  status?.state === 'queued' || status?.state === 'building';
+
 function useBuild(workspaceId: string) {
   const t = useTranslations('header');
+  const queryClient = useQueryClient();
   const [watching, setWatching] = useState(false);
+  // Toast hanya untuk build yang terlihat berjalan sejak dipantau, bukan status lama di cache.
+  const sawActive = useRef(false);
+  const idlePolls = useRef(0);
+  // Selalu diambil: status build terakhir tampil di header dan menentukan tombol reader.
   const status = useQuery({
     queryKey: ['build', workspaceId],
     queryFn: () => api.buildStatus(workspaceId),
-    enabled: watching,
-    refetchInterval: watching ? 2000 : false,
+    refetchInterval: (query) => (watching || isBuildActive(query.state.data) ? 2000 : false),
   });
   const request = useMutation({
     mutationFn: () => api.requestBuild(workspaceId),
-    onSuccess: () => {
+    onSuccess: (result) => {
       toast.info(t('buildQueued'));
+      queryClient.setQueryData(['build', workspaceId], result);
+      sawActive.current = true;
       setWatching(true);
     },
     onError: (e) => toast.error(t('buildFailed', { message: e.message })),
   });
-  const state = status.data?.state;
+  const data = status.data;
   useEffect(() => {
-    if (!watching || !state) return;
-    if (state === 'success') {
-      toast.success(t('buildSuccess'));
-      setWatching(false);
-    } else if (state === 'failed') {
-      toast.error(t('buildFailed', { message: status.data?.error?.split('\n')[0] ?? '' }));
-      setWatching(false);
+    if (!watching || !data) return;
+    if (isBuildActive(data)) {
+      sawActive.current = true;
+      return;
     }
-  }, [watching, state, status.data?.error, t]);
+    if (!sawActive.current) {
+      // Build yang dipicu server (publish) belum terlihat: tunggu beberapa polling saja.
+      idlePolls.current += 1;
+      if (idlePolls.current > 5) setWatching(false);
+      return;
+    }
+    if (data.state === 'success') toast.success(t('buildSuccess'));
+    if (data.state === 'failed') {
+      toast.error(t('buildFailed', { message: data.error?.split('\n')[0] ?? '' }));
+    }
+    setWatching(false);
+  }, [watching, data, status.dataUpdatedAt, t]);
   return {
+    status: data,
     start: () => request.mutate(),
     /** Pantau build yang sudah dipicu di server (mis. setelah publish). */
-    watch: () => setWatching(true),
-    busy: request.isPending || watching,
+    watch: () => {
+      sawActive.current = false;
+      idlePolls.current = 0;
+      setWatching(true);
+      void queryClient.invalidateQueries({ queryKey: ['build', workspaceId] });
+    },
+    busy: request.isPending || isBuildActive(data) || (watching && sawActive.current),
   };
 }
 
@@ -266,6 +291,7 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
   const readerPath =
     selectedPath && branch === DEFAULT_BRANCH ? readerPathFor(selectedPath, content) : null;
   const isDoc = selectedPath !== null && isDocument(selectedPath);
+  const hasSite = Boolean(build.status?.siteBuiltAt);
 
   if (workspace.error) {
     return (
@@ -288,7 +314,8 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
               size="sm"
               onClick={() => setPaletteOpen(true)}
               title="Ctrl+K"
-              aria-label={t('palette.title')}
+              aria-label={`${t('palette.title')} Ctrl K`}
+              aria-keyshortcuts="Control+K"
             >
               <Search />
               <kbd className="hidden font-mono text-[11px] text-muted-foreground lg:inline">
@@ -317,22 +344,43 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
                 <span className="hidden md:inline">{t('branches.publish')}</span>
               </Button>
             ) : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              asChild
-              className={cn(!readerPath && 'pointer-events-none opacity-50')}
-            >
-              <a
-                href={`${READER_URL.replaceAll('{id}', workspaceId)}${readerPath ?? '/'}`}
-                target="_blank"
-                rel="noreferrer"
-                aria-disabled={!readerPath}
+            {hasSite ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className={cn(!readerPath && 'pointer-events-none opacity-50')}
               >
-                <ExternalLink />
-                <span className="hidden md:inline">{t('header.openReader')}</span>
-              </a>
-            </Button>
+                <a
+                  href={readerSiteUrl(READER_URL, workspaceId, readerPath)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-disabled={!readerPath}
+                  data-testid="open-reader"
+                >
+                  <ExternalLink />
+                  <span className="hidden md:inline">{t('header.openReader')}</span>
+                </a>
+              </Button>
+            ) : (
+              // Span pembungkus: tombol disabled tidak memicu hover, jadi title ditaruh di luar.
+              <span title={t('header.noBuild')} className="inline-flex">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled
+                  aria-describedby="open-reader-hint"
+                  data-testid="open-reader"
+                >
+                  <ExternalLink />
+                  <span className="hidden md:inline">{t('header.openReader')}</span>
+                </Button>
+                <span id="open-reader-hint" className="sr-only">
+                  {t('header.noBuild')}
+                </span>
+              </span>
+            )}
+            <BuildStatusBadge status={build.status} />
             <Button
               variant="ghost"
               size="sm"

@@ -39,8 +39,12 @@ export interface WriteResult {
 
 export interface BuildStatus {
   state: 'idle' | 'queued' | 'building' | 'success' | 'failed';
+  requestedAt: string | null;
+  startedAt: string | null;
   finishedAt: string | null;
   error: string | null;
+  /** Situs hasil build ada di DATA_DIR/sites/<id> sejak waktu ini; null = belum pernah dibangun. */
+  siteBuiltAt: string | null;
 }
 
 export type AiAction = 'improve' | 'summarize' | 'translate';
@@ -119,7 +123,7 @@ export interface PublishResult {
   commit: string;
   files: FileChange[];
   branchDeleted: boolean;
-  build: BuildStatus;
+  build: Omit<BuildStatus, 'siteBuiltAt'>;
 }
 
 export interface Asset {

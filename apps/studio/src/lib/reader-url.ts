@@ -27,3 +27,19 @@ export function readerPathFor(path: string, content: string): string | null {
 function stripNumberPrefix(segment: string): string {
   return segment.replace(/^\d+\s*[-_.]\s*/, '');
 }
+
+/** Situs hasil build workspace di listener situs API (D-054); `{id}` = ID workspace. */
+export const DEFAULT_READER_URL = 'http://localhost:3003/sites/{id}';
+
+/**
+ * URL halaman di situs hasil build milik workspace: template `NEXT_PUBLIC_READER_URL`
+ * (boleh memuat `{id}`, garis miring di akhir diabaikan) + path halaman reader.
+ */
+export function readerSiteUrl(
+  template: string,
+  workspaceId: string,
+  pagePath: string | null,
+): string {
+  const base = template.replaceAll('{id}', encodeURIComponent(workspaceId)).replace(/\/+$/, '');
+  return `${base}${pagePath ?? '/'}`;
+}

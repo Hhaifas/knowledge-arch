@@ -35,6 +35,7 @@ Ini repo baru dari nol. Tidak ada kode lama yang perlu dipertahankan.
 - Studio: `http://localhost:3002`
 - Reader: `http://localhost:3001`
 - API: `http://localhost:4000` (health: `/health`)
+- Situs hasil build (listener kedua API, D-054): `http://localhost:3003/sites/<id>/`
 
 ## Perintah
 
@@ -45,6 +46,8 @@ pnpm dev:api           # hanya API
 pnpm dev:studio        # hanya studio
 pnpm dev:reader        # hanya reader
 pnpm build             # build semua
+pnpm build:prod        # next build studio produksi dengan .env root (D-053)
+pnpm start:prod        # API + studio produksi, cek env dulu; juga start:api / start:studio (documents/RUNBOOK.md)
 pnpm lint              # eslint + prettier check
 pnpm format            # prettier --write
 pnpm typecheck         # tsc --noEmit (semua package + e2e)

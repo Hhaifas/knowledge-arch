@@ -340,6 +340,9 @@ export function SourceEditor({
         EditorView.contentAttributes.of({
           'aria-label': ariaLabel ?? 'Source',
           spellcheck: 'false',
+          // tabindex eksplisit: area gulir punya konten fokus (axe scrollable-region-focusable),
+          // juga saat read-only (contenteditable=false) agar tetap bisa digulir dengan keyboard.
+          tabindex: '0',
         }),
       ],
     });

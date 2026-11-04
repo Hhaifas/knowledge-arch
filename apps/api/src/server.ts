@@ -11,10 +11,12 @@ import { collabAuthorizer } from './collab/authorize.ts';
 import { CollabHub } from './collab/hub.ts';
 import { openDatabase } from './db/client.ts';
 import { loadEnv } from './env.ts';
+import { withTimeout } from './lib/timeout.ts';
 import { createMailer } from './mail.ts';
 import { WorkspaceStorage } from './git/storage.ts';
 import { MAX_FILE_BYTES } from './routes/schemas.ts';
 import { SearchService } from './search/service.ts';
+import { createSitesApp } from './sites/static.ts';
 
 /** Log tahap start-up (stdout) agar macetnya start terlihat di log mana pun API dijalankan. */
 const startedAt = Date.now();
@@ -40,9 +42,13 @@ async function main(): Promise<void> {
   }
   step(`env dimuat (NODE_ENV=${env.NODE_ENV}, DATA_DIR=${env.DATA_DIR})`);
 
-  const dbKind = env.DATABASE_URL.startsWith('pglite://') ? 'PGlite' : 'PostgreSQL';
-  step(`membuka database ${dbKind} dan menjalankan migrasi...`);
-  const { db, close } = await openDatabase(env.DATABASE_URL);
+  step('inisialisasi database...');
+  const { db, close } = await withTimeout(
+    openDatabase(env.DATABASE_URL, { onStep: (message) => step(`db: ${message}`) }),
+    env.DB_INIT_TIMEOUT_MS,
+    'Inisialisasi database macet. Pastikan tidak ada proses API lain yang memakai folder ' +
+      'PGlite yang sama (DATA_DIR/db), atau naikkan DB_INIT_TIMEOUT_MS',
+  );
   step('database siap');
 
   const storage = new WorkspaceStorage(env.DATA_DIR);
@@ -116,10 +122,32 @@ async function main(): Promise<void> {
     if (!collab.handleUpgrade(req, socket, head)) socket.destroy();
   });
 
+  // Situs hasil build di port sendiri (D-054): origin berbeda dari API, sehingga JS penulis
+  // di situs tidak bisa memanggil API sebagai pengunjung.
+  const sitesServer =
+    env.SITES_PORT > 0
+      ? serve(
+          {
+            fetch: createSitesApp(path.join(env.DATA_DIR, 'sites')).fetch,
+            port: env.SITES_PORT,
+            hostname: env.API_HOST,
+          },
+          () => console.log(`[api] situs reader: http://localhost:${env.SITES_PORT}/sites/<id>/`),
+        )
+      : null;
+  sitesServer?.on('error', (error: NodeJS.ErrnoException) => {
+    failStartup(
+      error.code === 'EADDRINUSE'
+        ? new Error(`Port situs ${env.SITES_PORT} sudah dipakai. Ganti SITES_PORT (0 = nonaktif).`)
+        : error,
+    );
+  });
+
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => {
       builds.dispose();
       void collab.close();
+      sitesServer?.close();
       server.close();
       void close().finally(() => process.exit(0));
     });

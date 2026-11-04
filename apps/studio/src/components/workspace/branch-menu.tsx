@@ -80,9 +80,10 @@ export function BranchMenu({
             size="sm"
             className="max-w-56 font-mono text-xs"
             data-testid="branch-menu"
-            aria-label={t('switch')}
+            title={t('switch')}
           >
             <GitBranch />
+            <span className="sr-only">{t('switch')}: </span>
             <span className="truncate">{branch}</span>
             {current && current.ahead > 0 ? (
               <span className="rounded-sm bg-accent-subtle px-1 text-[10px] text-accent">

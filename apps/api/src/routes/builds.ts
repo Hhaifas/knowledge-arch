@@ -1,9 +1,11 @@
+import path from 'node:path';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { audit } from '../audit.ts';
 import { isBuildApproved } from '../build/docusaurus-runner.ts';
 import { httpError } from '../http/errors.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { clientIp, requireUser, requireWorkspace } from '../http/middleware.ts';
+import { siteBuiltAt } from '../sites/static.ts';
 import { WorkspaceIdParam, errorResponses } from './schemas.ts';
 import { validationHook } from './validation.ts';
 
@@ -21,11 +23,21 @@ export const BuildStatusSchema = z
   })
   .openapi('BuildStatus');
 
+/** Status antrean + situs yang ada di DATA_DIR/sites/<id> (bertahan setelah API restart). */
+const SiteBuildStatusSchema = BuildStatusSchema.extend({
+  siteBuiltAt: z.string().nullable(),
+}).openapi('SiteBuildStatus');
+
 const tags = ['Build'];
 
 export function buildRoutes(services: Services) {
   const { builds, db, env } = services;
   const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
+  const sitesDir = path.join(env.DATA_DIR, 'sites');
+  const withSite = async (workspaceId: string) => ({
+    ...builds.status(workspaceId),
+    siteBuiltAt: await siteBuiltAt(sitesDir, workspaceId),
+  });
 
   app.openapi(
     createRoute({
@@ -38,7 +50,7 @@ export function buildRoutes(services: Services) {
       responses: {
         202: {
           description: 'Diterima ke antrean',
-          content: { 'application/json': { schema: BuildStatusSchema } },
+          content: { 'application/json': { schema: SiteBuildStatusSchema } },
         },
         ...errorResponses,
       },
@@ -50,14 +62,14 @@ export function buildRoutes(services: Services) {
       if (!isBuildApproved(approved, workspaceId)) {
         throw httpError(403, 'build_not_approved');
       }
-      const status = builds.request(workspaceId);
+      builds.request(workspaceId);
       await audit(db, {
         action: 'build.request',
         userId: user.id,
         workspaceId,
         ip: clientIp(c, env.TRUST_PROXY),
       });
-      return c.json(status, 202);
+      return c.json(await withSite(workspaceId), 202);
     },
   );
 
@@ -72,12 +84,12 @@ export function buildRoutes(services: Services) {
       responses: {
         200: {
           description: 'Status build',
-          content: { 'application/json': { schema: BuildStatusSchema } },
+          content: { 'application/json': { schema: SiteBuildStatusSchema } },
         },
         ...errorResponses,
       },
     }),
-    (c) => c.json(builds.status(c.get('access').workspaceId), 200),
+    async (c) => c.json(await withSite(c.get('access').workspaceId), 200),
   );
 
   return app;

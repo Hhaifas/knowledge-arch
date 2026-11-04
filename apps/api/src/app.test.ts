@@ -382,6 +382,15 @@ describe('build reader', () => {
     const status = await h.request('GET', `/workspaces/${wsId}/build/status`, { user: viewer });
     expect(status.status).toBe(200);
     expect(status.json).toMatchObject({ state: 'success', lastSuccessCommit: 'test' });
+    // Runner test tidak menulis situs: belum ada build di DATA_DIR/sites/<id>.
+    expect(status.json.siteBuiltAt).toBeNull();
+
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    const siteDir = path.join(h.env.DATA_DIR, 'sites', wsId);
+    await mkdir(siteDir, { recursive: true });
+    await writeFile(path.join(siteDir, 'index.html'), '<h1>situs</h1>');
+    const built = await h.request('GET', `/workspaces/${wsId}/build/status`, { user: viewer });
+    expect(built.json.siteBuiltAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
   it('bukan member tidak bisa melihat status build', async () => {

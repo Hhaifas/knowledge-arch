@@ -8,7 +8,7 @@ export async function login(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(E2E_USER.email);
   await page.getByLabel('Kata sandi').fill(E2E_USER.password);
-  await page.getByRole('button', { name: 'Masuk' }).click();
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
 }
 

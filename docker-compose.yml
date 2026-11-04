@@ -33,9 +33,12 @@ services:
       BUILDER_TOKEN: ${BUILDER_TOKEN:?isi BUILDER_TOKEN di .env}
       BUILD_REQUIRE_APPROVAL: ${BUILD_REQUIRE_APPROVAL:-true}
       BUILD_APPROVED_WORKSPACES: ${BUILD_APPROVED_WORKSPACES:-}
+      # Situs disajikan service sites (nginx), bukan listener situs API (D-054).
+      SITES_PORT: '0'
       AI_ASSIST: ${AI_ASSIST:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    volumes: [ka-data:/data]
+    # ka-sites read-only: status build membaca waktu situs terakhir (siteBuiltAt).
+    volumes: [ka-data:/data, ka-sites:/data/sites:ro]
     ports: ['4000:4000']
     depends_on:
       postgres: { condition: service_healthy }

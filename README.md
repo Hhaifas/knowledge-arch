@@ -124,7 +124,7 @@ pnpm dev:api
 $env:WORKSPACE_PATH = '<path dari output seed>'; pnpm dev:reader
 ```
 
-Build produksi per workspace lewat antrean API: `POST /workspaces/:id/build` (concurrency 1, debounce 3 detik, proses terpisah dengan batas waktu dan memori). Status di `GET /workspaces/:id/build/status`, hasil di `data/sites/<id>/`.
+Build produksi per workspace lewat antrean API: `POST /workspaces/:id/build` (concurrency 1, debounce 3 detik, proses terpisah dengan batas waktu dan memori). Status di `GET /workspaces/:id/build/status` (juga tampil di header studio), hasil di `data/sites/<id>/`, disajikan API di origin sendiri `http://localhost:3003/sites/<id>/` (`SITES_PORT`, D-054). Tombol "Buka di Reader" membuka situs ini, bukan dev server.
 
 Build manual: `pnpm --filter @knowledge-arch/reader build` (memakai Docusaurus Faster bila `DOCUSAURUS_FASTER=true`).
 
@@ -162,7 +162,7 @@ Catatan produksi:
 - Preview MDX wajib di origin berbeda dari studio (subdomain terpisah), begitu juga situs hasil build.
 - Data: volume `ka-data` (repo Git workspace, sampah) dan `ka-sites`; cadangkan keduanya bersama database.
 
-Tanpa Docker: `pnpm i`, isi `.env` (Postgres di `DATABASE_URL`), `pnpm --filter @knowledge-arch/studio build`, lalu jalankan `pnpm --filter @knowledge-arch/api start` dan `pnpm --filter @knowledge-arch/studio start`. Builder terpisah: `BUILD_RUNNER=remote` + `pnpm --filter @knowledge-arch/api start:builder` di mesin/akun lain.
+Tanpa Docker (mode ringan, D-053): isi `.env`, lalu `pnpm build:prod` dan `pnpm start:prod` (atau `start:api` / `start:studio`). Env wajib, angka memori, VPS, dan hosting statis: `documents/RUNBOOK.md`. Builder terpisah: `BUILD_RUNNER=remote` + `pnpm --filter @knowledge-arch/api start:builder` di mesin/akun lain.
 
 ## Keamanan (ringkas)
 

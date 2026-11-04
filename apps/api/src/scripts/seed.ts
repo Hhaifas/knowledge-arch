@@ -11,6 +11,7 @@ import { createAuth } from '../auth/auth.ts';
 import { openDatabase } from '../db/client.ts';
 import { user } from '../db/schema.ts';
 import { loadEnv } from '../env.ts';
+import { withTimeout } from '../lib/timeout.ts';
 import { WorkspaceStorage } from '../git/storage.ts';
 import { audit } from '../audit.ts';
 import { createWorkspace, findWorkspaceBySlug } from '../workspaces/service.ts';
@@ -37,7 +38,12 @@ const fixedId = process.env.SEED_WORKSPACE_ID;
 if (fixedId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(fixedId)) {
   throw new Error('SEED_WORKSPACE_ID harus UUID huruf kecil');
 }
-const { db, close } = await openDatabase(env.DATABASE_URL);
+console.log(`[seed] DATA_DIR=${env.DATA_DIR}`);
+const { db, close } = await withTimeout(
+  openDatabase(env.DATABASE_URL, { onStep: (message) => console.log(`[seed] db: ${message}`) }),
+  env.DB_INIT_TIMEOUT_MS,
+  'Inisialisasi database macet (seed). Pastikan API tidak sedang memakai folder PGlite yang sama',
+);
 const storage = new WorkspaceStorage(env.DATA_DIR);
 
 try {

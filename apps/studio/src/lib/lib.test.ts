@@ -10,7 +10,7 @@ import {
   titleFromFilename,
   validateName,
 } from './paths';
-import { readerPathFor } from './reader-url';
+import { DEFAULT_READER_URL, readerPathFor, readerSiteUrl } from './reader-url';
 import { ancestorDirs, buildTree } from './tree';
 
 describe('buildTree', () => {
@@ -130,5 +130,16 @@ describe('ApiError', () => {
   it('mengenali konflik 409', () => {
     expect(new ApiError(409, { error: 'conflict', currentSha: 'x' }).isConflict).toBe(true);
     expect(new ApiError(409, { error: 'path_conflict' }).isConflict).toBe(false);
+  });
+});
+
+describe('readerSiteUrl', () => {
+  it.each([
+    [DEFAULT_READER_URL, '/intro', 'http://localhost:3003/sites/ws-1/intro'],
+    ['http://localhost:3003/sites/{id}/', '/intro', 'http://localhost:3003/sites/ws-1/intro'],
+    ['https://docs.contoh.id/{id}', null, 'https://docs.contoh.id/ws-1/'],
+    ['https://docs.contoh.id', '/', 'https://docs.contoh.id/'],
+  ])('%s + %s', (template, page, expected) => {
+    expect(readerSiteUrl(template, 'ws-1', page)).toBe(expected);
   });
 });

@@ -12,13 +12,17 @@
     "dev:studio": "turbo run dev --filter=@knowledge-arch/studio",
     "dev:reader": "turbo run dev --filter=@knowledge-arch/reader",
     "build": "turbo run build",
+    "build:prod": "node apps/api/src/scripts/prod.ts build",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck && tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "prepare": "husky",
-    "seed": "pnpm --filter @knowledge-arch/api seed"
+    "seed": "pnpm --filter @knowledge-arch/api seed",
+    "start:prod": "node apps/api/src/scripts/prod.ts start",
+    "start:api": "node apps/api/src/scripts/prod.ts start api",
+    "start:studio": "node apps/api/src/scripts/prod.ts start studio"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

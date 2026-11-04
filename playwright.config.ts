@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import {
+  API_HOST,
+  API_PORT,
   API_URL,
   E2E_DATA_DIR,
   E2E_WORKSPACE_ID,
@@ -12,6 +14,21 @@ import {
 const isCI = Boolean(process.env.CI);
 const quote = (value: string) => `"${value}"`;
 const support = (file: string) => `node ${quote(path.join('e2e', 'support', file))}`;
+
+/**
+ * Env API e2e: semua path data di folder sementara e2e/.data (bukan data/ milik pengguna).
+ * Variabel ini menang atas .env (`--env-file` dan Next tidak menimpa env yang sudah ada).
+ */
+const apiEnv = {
+  API_HOST,
+  API_PORT: String(API_PORT),
+  BETTER_AUTH_URL: API_URL,
+  DATA_DIR: E2E_DATA_DIR,
+  DATABASE_URL: `pglite://${path.join(E2E_DATA_DIR, 'db')}`,
+  SEED_WORKSPACE_ID: E2E_WORKSPACE_ID,
+  // Gagal cepat: DB macet → API keluar dengan pesan jelas, bukan menunggu timeout webServer.
+  DB_INIT_TIMEOUT_MS: '45000',
+};
 
 export default defineConfig({
   testDir: './e2e',
@@ -32,21 +49,26 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      // Data e2e selalu bersih: reset → seed (ID workspace tetap) → API.
+      // Data e2e selalu bersih: reset → seed (ID workspace tetap) → API tanpa watch (D-052).
       command: [
         `${support('reset-data.mjs')} ${quote(E2E_DATA_DIR)}`,
         'pnpm --filter @knowledge-arch/api seed',
-        'pnpm --filter @knowledge-arch/api dev',
+        'pnpm --filter @knowledge-arch/api start',
       ].join(' && '),
       url: `${API_URL}/health`,
-      env: { DATA_DIR: E2E_DATA_DIR, SEED_WORKSPACE_ID: E2E_WORKSPACE_ID },
+      env: apiEnv,
       reuseExistingServer: false,
-      timeout: 240_000,
+      // Log start-up API (tahap DB, "API listening on ...") tampil di output Playwright.
+      stdout: 'pipe',
+      stderr: 'pipe',
+      timeout: 120_000,
     },
     {
       command: 'pnpm --filter @knowledge-arch/studio dev',
       url: `${STUDIO_URL}/login`,
-      reuseExistingServer: !isCI,
+      // Studio harus memproksikan /api/* ke API e2e; server dev yang sudah jalan memakai .env.
+      env: { API_ORIGIN: API_URL },
+      reuseExistingServer: false,
       timeout: 240_000,
     },
     {

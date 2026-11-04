@@ -169,7 +169,10 @@ test('(5) komentar inline dengan mention, tanpa mengubah isi file', async ({ pag
 
   // Pilih satu kata di editor source lalu buat thread dari panel Komentar.
   await page.getByRole('tab', { name: 'Komentar' }).click();
-  await page.locator('.cm-line').nth(4).dblclick();
+  // Klik ganda di awal baris berteks (kata "Catatan"); baris kosong tidak menghasilkan seleksi.
+  await page
+    .locator('.cm-line', { hasText: 'Catatan biasa tanpa judul.' })
+    .dblclick({ position: { x: 12, y: 8 } });
   await page.getByRole('button', { name: 'Komentar baru' }).click();
   const composer = page.getByLabel('Tulis komentar… ketik @ untuk menyebut seseorang');
   await composer.pressSequentially('Perlu dicek @Dem');
@@ -189,7 +192,7 @@ test('(5) komentar inline dengan mention, tanpa mengubah isi file', async ({ pag
   await expect(page.getByTestId('comment-thread')).toHaveCount(1);
   expect(await readFileFromApi(request, path)).toBe(before);
 
-  await page.getByRole('button', { name: 'Selesai' }).click();
+  await page.getByTestId('comment-thread').getByRole('button', { name: 'Selesai' }).click();
   await expect(page.getByTestId('comment-thread')).toHaveCount(0);
   await expect(page.locator('.cm-comment-anchor')).toHaveCount(0);
 });

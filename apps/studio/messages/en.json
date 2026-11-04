@@ -60,6 +60,15 @@
     "buildQueued": "Reader build queued",
     "buildSuccess": "Reader build finished",
     "buildFailed": "Reader build failed: {message}",
+    "noBuild": "No build yet, press Publish",
+    "buildStatus": "Build: {state}",
+    "buildState": {
+      "none": "none yet",
+      "queued": "queued",
+      "building": "running",
+      "success": "succeeded",
+      "failed": "failed"
+    },
     "back": "All workspaces",
     "switchLanguage": "Change language",
     "userMenu": "Account menu for {name}",

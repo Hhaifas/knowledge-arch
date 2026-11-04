@@ -604,3 +604,47 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
   - `server.ts` dibungkus `main()`: log per tahap (`[api] ...` dengan waktu sejak start), `API listening on <host>:<port>` saat siap, dan kegagalan apa pun (env tidak valid, DB/migrasi, `EADDRINUSE` dengan petunjuk) dicetak sebagai `[api] API gagal start:` lalu `exit(1)`, bukan proses menggantung.
   - Env opsional `API_HOST` (alamat bind; kosong = semua interface).
 - Konsekuensi: perubahan `.env` tetap butuh restart manual (sama seperti sebelumnya). `start` dan `seed` tetap `tsx` (tanpa watch, tidak terdampak).
+
+## D-052: API e2e tanpa watch, host 127.0.0.1, dan timeout inisialisasi DB
+
+- Status: Diterima
+- Tanggal: 2026-11-02
+- Konteks: `pnpm test:e2e` gagal karena API tidak pernah mendengarkan di port 4000 (ECONNREFUSED ke `::1` dan `127.0.0.1`), lalu login dan heading "Workspace" gagal.
+- Penyebab: webServer API Playwright menjalankan skrip `dev` (`tsx watch`). Seperti di turbo (D-051), Playwright memberi stdin berupa pipe sehingga proses anak `tsx watch` macet sebelum mengeksekusi kode. Bukan PGlite: `data/db` sehat (10 tabel, 3 migrasi, terbuka dalam ±2 dtk), dan e2e memakai `e2e/.data` sendiri.
+- Keputusan:
+  - webServer API: `reset-data → seed → start` (tanpa watch), health `http://127.0.0.1:4000/health`, `reuseExistingServer: false`, stdout/stderr API ditampilkan, timeout 120 dtk.
+  - Env e2e eksplisit: `DATA_DIR` dan `DATABASE_URL` menunjuk `e2e/.data` (juga untuk seed), sehingga `DATABASE_URL` di `.env` pengguna tidak pernah dipakai e2e. `--env-file` Node dan Next tidak menimpa env yang sudah diset.
+  - Host: API e2e di-bind dan dipanggil lewat `127.0.0.1` (`API_HOST`), studio e2e memakai `API_ORIGIN=http://127.0.0.1:4000` dan tidak memakai ulang server dev yang sudah berjalan.
+  - `DB_INIT_TIMEOUT_MS` (default 60 dtk, e2e 45 dtk): buka DB + migrasi yang macet → `[api] API gagal start: ... macet` lalu exit 1, sehingga Playwright langsung gagal dengan pesan jelas. `openDatabase` melaporkan tahapnya (buka, siap, migrasi) ke log API dan seed.
+- Temuan setelah e2e akhirnya berjalan (spec a11y baru dan test komentar):
+  - axe `label-content-name-mismatch` (WCAG 2.5.3): tombol bahasa, branch, dan command palette punya `aria-label` yang tidak memuat teks terlihat → nama aksesibel kini memuat teks itu (`title`/teks `sr-only`, `aria-keyshortcuts`).
+  - axe `scrollable-region-focusable`: `.cm-content` CodeMirror diberi `tabindex="0"` (sudah fokusabel, tidak menambah langkah Tab; editor read-only tetap bisa digulir dengan keyboard).
+  - Test skip link memuat ulang halaman setelah login (navigasi klien mempertahankan titik awal Tab di tombol Masuk); test komentar (5) mengklik ganda baris kosong sejak ditulis sehingga tidak ada seleksi → kini kata "Catatan", dan tombol "Selesai" dicari di dalam thread (nama "Mention (1 belum selesai)" ikut cocok).
+- Node 24 + PGlite: PGlite 0.5.12 tidak mendeklarasikan `engines`, dan semua start di Node 24.16 normal. Tidak ada masalah kompatibilitas, jadi `engines` (`>=22.22.1`) tidak diubah dan `.nvmrc` tidak ditambahkan.
+
+## D-053: Mode produksi ringan tanpa Docker (`build:prod`, `start:prod`)
+
+- Status: Diterima
+- Tanggal: 2026-11-03
+- Konteks: Laptop Windows bermemori rendah butuh mode produksi tanpa Docker dan tanpa dev server; sebelumnya hanya ada `pnpm --filter ... start` per app, tanpa validasi env dan `next build` tidak membaca `.env` root.
+- Keputusan:
+  - Launcher `apps/api/src/scripts/prod.ts`, dijalankan Node langsung (type stripping, tanpa tsx di proses induk): `build` (next build studio) dan `start [all|api|studio]`. Skrip root: `build:prod`, `start:prod`, `start:api`, `start:studio`. `pnpm build` (turbo, semua app) tidak diubah.
+  - Launcher memuat `.env` root tanpa menimpa env shell, memaksa `NODE_ENV=production`, menjalankan anak dengan stdin `ignore` (D-051), dan menghentikan semua anak bila salah satu berhenti.
+  - Preflight murni di `prod-preflight.ts` (dites): gagal bila `BETTER_AUTH_SECRET` kosong/pendek, env API tidak valid, `BUILD_APPROVED_WORKSPACES` kosong saat persetujuan build aktif, `git` tidak ada, atau studio belum dibangun. Semua masalah dicetak sekaligus, exit 1. Syarat `BUILD_APPROVED_WORKSPACES` sengaja hanya di launcher, bukan di `env.ts`, agar Docker Compose (daftar boleh kosong) tidak berubah.
+  - `build:prod` menolak `NEXT_PUBLIC_PREVIEW_ORIGIN` = `STUDIO_ORIGIN` (D-029) dan menyimpan nilai build-time ke `apps/studio/.next/ka-build-env.json`; `start` memberi peringatan bila `.env` berbeda.
+  - Env baru opsional `STUDIO_PORT` (default 3002) dan `STUDIO_HOST`.
+  - Reader produksi tetap file statis `DATA_DIR/sites/<id>` dari antrean build; tidak ada server reader di launcher.
+- Konsekuensi: Di Windows, mematikan paksa launcher tidak mematikan anaknya (Ctrl+C aman). Angka memori dan panduan deploy di `documents/RUNBOOK.md`.
+
+## D-054: Situs hasil build disajikan API di port sendiri; "Buka di Reader" ke situs itu
+
+- Status: Diterima
+- Tanggal: 2026-11-03
+- Konteks: Di `start:prod`, tombol "Buka di Reader" menunjuk `NEXT_PUBLIC_READER_URL` (dev server :3001) yang tidak berjalan, dan tidak ada yang menyajikan `DATA_DIR/sites/<id>` tanpa Docker/nginx.
+- Pilihan: route `/sites/<id>/` di aplikasi API (port 4000) ditolak. Situs berisi JS dari MDX penulis; satu origin dengan API berarti JS itu bisa memanggil API (`fetch` same-origin dengan cookie sesi) sebagai siapa pun yang membuka situs. Ini melanggar D-048/D-050 ("situs tidak pernah dari origin API/studio").
+- Keputusan:
+  - API membuka listener kedua (`SITES_PORT`, default 3003, `0` = nonaktif) di proses yang sama, hanya berisi `createSitesApp` (`src/sites/static.ts`): `GET /sites/<id>/*` dari `DATA_DIR/sites/<id>/`. ID `^[A-Za-z0-9_-]{1,64}$` (folder `.work`/`<id>.old` tidak tersaji), path didecode lalu `normalizeWorkspacePath` + `resolveInsideRoot`, realpath harus tetap di dalam folder situs (symlink), fallback `<path>.html` / `<path>/index.html`, 404 memakai `404.html` situs. Header `nosniff`, `X-Frame-Options: SAMEORIGIN`, aset `assets/` immutable.
+  - Default `BUILD_BASE_URL` menjadi `/sites/{id}/` agar cocok dengan listener. Docker Compose tetap `/{id}/` di builder + nginx, API `SITES_PORT=0` dan me-mount `ka-sites` read-only.
+  - `GET/POST /workspaces/<id>/build[/status]` menambah `siteBuiltAt` (mtime `index.html` situs), yang bertahan setelah API restart karena antrean hanya di memori.
+  - Studio: `NEXT_PUBLIC_READER_URL` default `http://localhost:3003/sites/{id}`; tombol nonaktif dengan pesan "Belum ada build, tekan Publish" bila `siteBuiltAt` null; lencana status build terakhir (belum ada/antre/berjalan/berhasil/gagal) selalu dimuat dan dipolling selama build aktif.
+- Konsekuensi: Situs publik tanpa login (sama seperti nginx di Compose). Origin situs berbeda port dengan studio, tetapi cookie tidak dibatasi port: CORS API tetap hanya mengizinkan `STUDIO_ORIGIN`, sehingga JS situs tidak bisa membaca respons API. Listener tidak mengompresi; di server pasang gzip di reverse proxy. Status "gagal" hilang setelah API restart.

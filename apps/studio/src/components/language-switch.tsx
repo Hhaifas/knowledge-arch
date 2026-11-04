@@ -26,7 +26,7 @@ export function LanguageSwitch() {
       size="sm"
       variant="ghost"
       lang={next}
-      aria-label={t('switchLanguage')}
+      title={t('switchLanguage')}
       onClick={() => setLocale(next)}
     >
       <Languages />

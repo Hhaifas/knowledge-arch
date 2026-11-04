@@ -48,6 +48,10 @@ for (const scheme of ['light', 'dark'] as const) {
 
 test('keyboard: skip link membawa fokus ke konten utama', async ({ page }) => {
   await login(page);
+  // Muat ulang: setelah navigasi klien dari login, Chrome melanjutkan Tab dari posisi tombol
+  // Masuk, bukan dari awal halaman. Skip link diuji untuk kunjungan halaman penuh.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Lompat ke konten utama' });
   await expect(skip).toBeFocused();

@@ -24,6 +24,8 @@ const envSchema = z
     DATA_DIR: z.string().min(1).default(path.join(repoRoot, 'data')),
     /** `postgres://...` untuk PostgreSQL; kosong = PGlite di DATA_DIR/db (D-012). */
     DATABASE_URL: z.string().optional(),
+    /** Batas waktu membuka database + migrasi saat start; lewat = API keluar dengan error. */
+    DB_INIT_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
     BETTER_AUTH_SECRET: z.string().min(32).optional(),
     /** URL publik API sebagaimana dilihat Better Auth. */
     BETTER_AUTH_URL: z.url().default('http://localhost:4000'),
@@ -89,11 +91,19 @@ const envSchema = z
     BUILD_RUNNER: z.enum(['local', 'remote']).default('local'),
     BUILDER_URL: z.url().optional(),
     BUILDER_TOKEN: z.string().min(32).optional(),
-    /** Template `baseUrl` situs hasil build; `{id}` = ID workspace (D-048). */
+    /**
+     * Template `baseUrl` situs hasil build; `{id}` = ID workspace (D-048). Default cocok dengan
+     * listener situs API `/sites/<id>/` (D-054).
+     */
     BUILD_BASE_URL: z
       .string()
       .regex(/^\/(?:(?:[A-Za-z0-9_-]+|\{id\})\/)*$/, 'Contoh: / atau /{id}/')
-      .default('/'),
+      .default('/sites/{id}/'),
+    /**
+     * Port listener situs hasil build (`/sites/<id>/`, D-054): origin terpisah dari API dan
+     * studio karena situs berisi JS penulis. 0 = nonaktif (mis. situs disajikan nginx).
+     */
+    SITES_PORT: z.coerce.number().int().min(0).max(65535).default(3003),
     /** Feature flag AI assist (SPEC 5.4 no. 15, D-047); butuh ANTHROPIC_API_KEY. */
     AI_ASSIST: booleanFlag('false'),
     ANTHROPIC_API_KEY: z.string().optional(),

@@ -11,5 +11,9 @@ export const E2E_WORKTREE = path.join(E2E_DATA_DIR, 'workspaces', E2E_WORKSPACE_
 export const E2E_USER = { email: 'demo@knowledge-arch.local', password: 'demo-password-123' };
 
 export const STUDIO_URL = 'http://localhost:3002';
-export const API_URL = 'http://localhost:4000';
+// API e2e di-bind dan dipanggil lewat 127.0.0.1: tidak bergantung pada resolusi `localhost`
+// (::1 vs 127.0.0.1). Studio tetap di localhost karena preview memakai origin 127.0.0.1 (D-029).
+export const API_HOST = '127.0.0.1';
+export const API_PORT = 4000;
+export const API_URL = `http://${API_HOST}:${API_PORT}`;
 export const READER_URL = 'http://localhost:3001';

@@ -60,6 +60,15 @@
     "buildQueued": "Build reader masuk antrean",
     "buildSuccess": "Build reader selesai",
     "buildFailed": "Build reader gagal: {message}",
+    "noBuild": "Belum ada build, tekan Publish",
+    "buildStatus": "Build: {state}",
+    "buildState": {
+      "none": "belum ada",
+      "queued": "antre",
+      "building": "berjalan",
+      "success": "berhasil",
+      "failed": "gagal"
+    },
     "back": "Semua workspace",
     "switchLanguage": "Ganti bahasa",
     "userMenu": "Menu akun {name}",
