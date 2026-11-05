@@ -648,3 +648,17 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
   - `GET/POST /workspaces/<id>/build[/status]` menambah `siteBuiltAt` (mtime `index.html` situs), yang bertahan setelah API restart karena antrean hanya di memori.
   - Studio: `NEXT_PUBLIC_READER_URL` default `http://localhost:3003/sites/{id}`; tombol nonaktif dengan pesan "Belum ada build, tekan Publish" bila `siteBuiltAt` null; lencana status build terakhir (belum ada/antre/berjalan/berhasil/gagal) selalu dimuat dan dipolling selama build aktif.
 - Konsekuensi: Situs publik tanpa login (sama seperti nginx di Compose). Origin situs berbeda port dengan studio, tetapi cookie tidak dibatasi port: CORS API tetap hanya mengizinkan `STUDIO_ORIGIN`, sehingga JS situs tidak bisa membaca respons API. Listener tidak mengompresi; di server pasang gzip di reverse proxy. Status "gagal" hilang setelah API restart.
+
+## D-055: Indeks situs di :3003 dan jalan kembali dari login ke landing
+
+- Status: Diterima
+- Tanggal: 2026-11-04
+- Konteks: (1) Pengguna membuka "reader" di `localhost:3001` saat `start:prod` dan ditolak: 3001 hanya dev server reader, sedangkan reader produksi adalah listener situs API (D-054); `localhost:3003/` sendiri hanya memberi 404, dan workspace pengguna belum punya build yang berhasil (`data/sites` hanya berisi `.work`). (2) Halaman login tidak punya tautan ke landing.
+- Keputusan:
+  - Listener situs menyajikan indeks HTML tanpa skrip di `/`, `/sites`, `/sites/`: daftar situs yang punya `index.html` (judul dari `<title>`, di-escape), atau petunjuk Publish bila kosong. Situs yang belum dibangun mendapat halaman HTML dengan petunjuk yang sama (404). Daftar ini hanya memuat situs yang memang sudah publik.
+  - `start:prod` mencetak alamat studio, API, dan reader (`:3003`, dengan catatan tidak ada `:3001`). Port 3001 tidak dipakai ulang untuk produksi agar URL yang tertanam di build studio tetap sama antara dev dan produksi.
+  - Login: tautan "Kembali ke beranda" di header (plus pemilih bahasa), logo sebagai pintasan klik (tersembunyi dari keyboard/pembaca layar agar tidak dobel). CTA landing "Mulai menulis" → `/login?mode=signup` (form daftar langsung terbuka); "Masuk" → `/login`. Ganti mode memperbarui `mode` di URL dengan `router.replace`, sehingga Back browser tetap kembali ke landing.
+- Konsekuensi: e2e baru di `e2e/a11y.spec.ts` (belum dijalankan di sesi ini). Judul kartu login tetap "Masuk ke Studio" juga dalam mode daftar.
+- Tambahan (2026-11-04): form daftar tanpa kolom nama atas permintaan pengguna. Studio mengirim `name` = bagian depan email (`nameFromEmail`), karena Better Auth dan kolom `user.name` tetap mewajibkannya; nama ini juga menjadi nama penulis commit. Belum ada halaman profil untuk mengubahnya.
+- Tambahan (2026-11-04): daftar dengan email yang sudah terdaftar (USER_ALREADY_EXISTS*) langsung dicoba sebagai masuk dengan kredensial yang sama; bila gagal, form pindah ke mode Masuk dengan pesan ramah. Judul kartu mengikuti mode (Masuk / Buat akun), dan kode error Better Auth umum dipetakan ke `auth.errors.*` (`authErrorKey`). Pengungkapan bahwa email sudah terdaftar memang sudah terjadi di endpoint daftar.
+- Tambahan (2026-11-04): CTA "Mulai menulis" kembali ke `/login` (mode Masuk). Dengan `?mode=signup`, pengguna lama yang mengisi email terdaftar memicu `POST sign-up/email` 422 (tercatat merah di konsol walau fallback masuk berhasil). Pengguna baru memilih "Daftar". Saat start, API (runner lokal) membuang `DATA_DIR/sites/.work` sisa build yang terputus dan mencatatnya di log.

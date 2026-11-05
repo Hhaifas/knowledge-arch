@@ -1,19 +1,24 @@
 'use client';
 
-import { Button, Input, Label } from '@knowledge-arch/ui/react';
+import { Button, Input, Label, buttonVariants } from '@knowledge-arch/ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mail } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useState, type FormEvent } from 'react';
-import { auth } from '@/lib/auth';
+import { LanguageSwitch } from '@/components/language-switch';
+import { auth, authErrorKey } from '@/lib/auth';
 
 function LoginForm() {
   const t = useTranslations('auth');
   const router = useRouter();
   const params = useSearchParams();
   const queryClient = useQueryClient();
-  const [mode, setMode] = useState<'signIn' | 'signUp' | 'magic'>('signIn');
+  // `?mode=signup` (CTA "Mulai menulis" di landing) langsung membuka form daftar.
+  const [mode, setMode] = useState<'signIn' | 'signUp' | 'magic'>(
+    params.get('mode') === 'signup' ? 'signUp' : 'signIn',
+  );
   const [magicSent, setMagicSent] = useState<string | null>(null);
   const methods = useQuery({
     queryKey: ['auth-methods'],
@@ -25,6 +30,25 @@ function LoginForm() {
   const target = next?.startsWith('/') && !next.startsWith('//') ? next : '/';
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  /** Pesan ramah untuk kode Better Auth; kode tak dikenal tetap ditampilkan apa adanya. */
+  const describe = (e: unknown) => {
+    const code = e instanceof Error ? e.message : String(e);
+    const key = authErrorKey(code);
+    return key ? t(`errors.${key}`) : t('failed', { message: code });
+  };
+
+  /** Ganti mode masuk/daftar; `mode` di URL diperbarui tanpa menambah riwayat. */
+  const switchMode = (nextMode: 'signIn' | 'signUp') => {
+    setMode(nextMode);
+    // Mode tercermin di URL (dapat dimuat ulang/dibagikan) tanpa menambah riwayat, sehingga
+    // tombol Back browser tetap kembali ke halaman sebelumnya (landing).
+    const query = new URLSearchParams(params.toString());
+    if (nextMode === 'signUp') query.set('mode', 'signup');
+    else query.delete('mode');
+    const search = query.toString();
+    router.replace(search ? `/login?${search}` : '/login', { scroll: false });
+  };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -40,12 +64,27 @@ function LoginForm() {
         setPending(false);
         return;
       }
-      if (mode === 'signUp') await auth.signUp(String(form.get('name') ?? ''), email, password);
-      else await auth.signIn(email, password);
+      if (mode === 'signUp') {
+        try {
+          await auth.signUp(email, password);
+        } catch (e) {
+          if (authErrorKey(e instanceof Error ? e.message : '') !== 'userExists') throw e;
+          // Email sudah terdaftar: pengguna kemungkinan ingin masuk. Coba masuk dengan data yang
+          // sama; bila kata sandi salah, pindah ke mode Masuk dengan penjelasan.
+          try {
+            await auth.signIn(email, password);
+          } catch {
+            switchMode('signIn');
+            throw e;
+          }
+        }
+      } else {
+        await auth.signIn(email, password);
+      }
       await queryClient.invalidateQueries({ queryKey: ['session'] });
       router.replace(target);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describe(e));
       setPending(false);
     }
   };
@@ -56,7 +95,7 @@ function LoginForm() {
     try {
       window.location.assign(await auth.social(provider, `${window.location.origin}${target}`));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describe(e));
       setPending(false);
     }
   };
@@ -81,6 +120,14 @@ function LoginForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <div className="-mt-2 mb-2">
+        <h1 className="text-xl font-semibold tracking-tight">
+          {mode === 'signUp' ? t('titleSignUp') : t('title')}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {mode === 'signUp' ? t('subtitleSignUp') : t('subtitle')}
+        </p>
+      </div>
       {providers.length > 0 ? (
         <div className="flex flex-col gap-2">
           {providers.map((provider) => (
@@ -94,12 +141,6 @@ function LoginForm() {
             </Button>
           ))}
           <p className="text-center text-xs text-muted-foreground">{t('or')}</p>
-        </div>
-      ) : null}
-      {mode === 'signUp' ? (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="name">{t('name')}</Label>
-          <Input id="name" name="name" autoComplete="name" required />
         </div>
       ) : null}
       <div className="flex flex-col gap-1.5">
@@ -121,7 +162,7 @@ function LoginForm() {
       )}
       {error ? (
         <p role="alert" className="text-sm text-danger">
-          {t('failed', { message: error })}
+          {error}
         </p>
       ) : null}
       <Button type="submit" variant="primary" disabled={pending}>
@@ -139,7 +180,10 @@ function LoginForm() {
       <button
         type="button"
         className="text-sm text-muted-foreground hover:text-foreground"
-        onClick={() => setMode(mode === 'signUp' ? 'signIn' : 'signUp')}
+        onClick={() => {
+          setError(null);
+          switchMode(mode === 'signUp' ? 'signIn' : 'signUp');
+        }}
       >
         {mode === 'signUp' ? t('toSignIn') : t('toSignUp')}
       </button>
@@ -150,22 +194,39 @@ function LoginForm() {
 export default function LoginPage() {
   const t = useTranslations('auth');
   return (
-    <main id="main" className="grid min-h-dvh place-items-center bg-surface px-4">
-      <div className="w-full max-w-sm rounded-lg border border-border bg-background p-6 shadow-md">
-        <div className="mb-6">
-          <span
-            aria-hidden="true"
-            className="mb-4 grid size-9 place-items-center rounded-lg bg-accent font-bold text-accent-foreground"
-          >
-            K
-          </span>
-          <h1 className="text-xl font-semibold tracking-tight">{t('title')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('subtitle')}</p>
+    <div className="flex min-h-dvh flex-col bg-surface">
+      {/* Jalan keluar yang selalu terlihat: login bisa dicapai dari landing maupun redirect. */}
+      <header className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4">
+        <Link
+          href="/welcome"
+          className={buttonVariants({ size: 'sm', variant: 'ghost' })}
+          data-testid="back-to-welcome"
+        >
+          <ArrowLeft />
+          {t('backHome')}
+        </Link>
+        <div className="ml-auto">
+          <LanguageSwitch />
         </div>
-        <Suspense>
-          <LoginForm />
-        </Suspense>
-      </div>
-    </main>
+      </header>
+      <main id="main" className="grid flex-1 place-items-center px-4 pb-14">
+        <div className="w-full max-w-sm rounded-lg border border-border bg-background p-6 shadow-md">
+          <div className="mb-4">
+            <Link
+              href="/welcome"
+              // Pintasan klik untuk mouse; keyboard/pembaca layar memakai tautan di header.
+              aria-hidden="true"
+              tabIndex={-1}
+              className="grid size-9 place-items-center rounded-lg bg-accent font-bold text-accent-foreground"
+            >
+              K
+            </Link>
+          </div>
+          <Suspense>
+            <LoginForm />
+          </Suspense>
+        </div>
+      </main>
+    </div>
   );
 }

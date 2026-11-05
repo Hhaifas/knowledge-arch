@@ -10,6 +10,7 @@ import {
   titleFromFilename,
   validateName,
 } from './paths';
+import { authErrorKey, nameFromEmail } from './auth';
 import { DEFAULT_READER_URL, readerPathFor, readerSiteUrl } from './reader-url';
 import { ancestorDirs, buildTree } from './tree';
 
@@ -141,5 +142,25 @@ describe('readerSiteUrl', () => {
     ['https://docs.contoh.id', '/', 'https://docs.contoh.id/'],
   ])('%s + %s', (template, page, expected) => {
     expect(readerSiteUrl(template, 'ws-1', page)).toBe(expected);
+  });
+});
+
+describe('nameFromEmail', () => {
+  it.each([
+    ['budi.s@contoh.id', 'budi.s'],
+    [' ani@contoh.id ', 'ani'],
+    ['@contoh.id', '@contoh.id'],
+  ])('%s → %s', (email, expected) => {
+    expect(nameFromEmail(email)).toBe(expected);
+  });
+});
+
+describe('authErrorKey', () => {
+  it('memetakan kode Better Auth ke pesan ramah, kode lain → null', () => {
+    expect(authErrorKey('USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')).toBe('userExists');
+    expect(authErrorKey('USER_ALREADY_EXISTS')).toBe('userExists');
+    expect(authErrorKey('INVALID_EMAIL_OR_PASSWORD')).toBe('invalidCredentials');
+    expect(authErrorKey('toString')).toBeNull();
+    expect(authErrorKey('HTTP 500')).toBeNull();
   });
 });

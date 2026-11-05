@@ -1,3 +1,4 @@
+import { readdir, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
@@ -53,6 +54,19 @@ async function main(): Promise<void> {
 
   const storage = new WorkspaceStorage(env.DATA_DIR);
   const approved = env.BUILD_REQUIRE_APPROVAL ? env.BUILD_APPROVED_WORKSPACES : null;
+  // Sisa build yang terputus (API dihentikan saat build berjalan): tidak pernah jadi situs,
+  // jadi aman dibuang. Dicatat agar penyebab "situs tidak muncul" terlihat di log.
+  if (env.BUILD_RUNNER === 'local') {
+    const workDir = path.join(env.DATA_DIR, 'sites', '.work');
+    const stale = await readdir(workDir).catch(() => []);
+    if (stale.length > 0) {
+      console.warn(
+        `[api] build reader sebelumnya terputus (${stale.join(', ')}); sisa build dibersihkan. ` +
+          'Jalankan Build reader/Publish lagi.',
+      );
+      await rm(workDir, { recursive: true, force: true });
+    }
+  }
   const runner =
     env.BUILD_RUNNER === 'remote' && env.BUILDER_URL && env.BUILDER_TOKEN
       ? guardApproved(

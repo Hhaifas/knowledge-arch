@@ -70,3 +70,27 @@ test('keyboard: command palette dan dialog bisa dipakai tanpa mouse', async ({ p
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+test('landing ↔ login: Mulai menulis membuka form masuk, daftar tanpa nama, bisa kembali', async ({
+  page,
+}) => {
+  await page.goto('/welcome');
+  // Masuk sebagai default: akun yang sudah ada tidak memanggil endpoint daftar (422).
+  await page.getByRole('link', { name: 'Mulai menulis' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible({
+    timeout: PAGE_COMPILE_TIMEOUT,
+  });
+  await page.getByRole('link', { name: 'Kembali ke beranda' }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+
+  await page.getByRole('link', { name: 'Masuk' }).click();
+  await page.getByRole('button', { name: 'Belum punya akun? Daftar' }).click();
+  await expect(page).toHaveURL(/mode=signup/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Buat akun' })).toBeVisible();
+  // Daftar cukup email + kata sandi; nama diambil dari email.
+  await expect(page.getByLabel('Nama')).toHaveCount(0);
+  // Ganti mode memakai replace: Back browser kembali ke landing, bukan ke mode sebelumnya.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/welcome$/);
+});

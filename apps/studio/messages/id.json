@@ -14,9 +14,11 @@
   "auth": {
     "title": "Masuk ke Studio",
     "subtitle": "Tulis dan kelola dokumentasi yang tersimpan di Git.",
+    "titleSignUp": "Buat akun",
+    "subtitleSignUp": "Cukup email dan kata sandi. Nama diambil dari email.",
+    "backHome": "Kembali ke beranda",
     "signIn": "Masuk",
     "signUp": "Daftar",
-    "name": "Nama",
     "email": "Email",
     "password": "Kata sandi",
     "toSignUp": "Belum punya akun? Daftar",
@@ -32,6 +34,14 @@
     "continueWith": {
       "github": "Lanjutkan dengan GitHub",
       "google": "Lanjutkan dengan Google"
+    },
+    "errors": {
+      "userExists": "Email ini sudah terdaftar. Masukkan kata sandi akun tersebut untuk masuk.",
+      "invalidCredentials": "Email atau kata sandi salah.",
+      "invalidEmail": "Format email tidak valid.",
+      "passwordTooShort": "Kata sandi minimal 8 karakter.",
+      "passwordTooLong": "Kata sandi terlalu panjang (maksimal 128 karakter).",
+      "emailNotVerified": "Email belum diverifikasi. Cek kotak masuk Anda."
     }
   },
   "dashboard": {

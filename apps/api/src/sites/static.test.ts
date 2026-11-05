@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createSitesApp, siteBuiltAt } from './static.ts';
+import { createSitesApp, listSites, siteBuiltAt } from './static.ts';
 
 const WS = '11111111-2222-4333-8444-555555555555';
 let root: string;
@@ -18,7 +18,7 @@ const get = (url: string) => app.request(`http://sites.test${url}`);
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'ka-sites-'));
-  await put(`${WS}/index.html`, '<h1>beranda</h1>');
+  await put(`${WS}/index.html`, '<title>Docs &amp; &lt;Contoh&gt;</title><h1>beranda</h1>');
   await put(`${WS}/404.html`, '<h1>tidak ada</h1>');
   await put(`${WS}/fitur/tabs/index.html`, '<h1>tabs</h1>');
   await put(`${WS}/menulis.html`, '<h1>menulis</h1>');
@@ -87,10 +87,37 @@ describe('createSitesApp', () => {
   });
 
   it('menolak ID tidak valid dan folder kerja antrean', async () => {
-    for (const url of ['/sites/.work/', `/sites/${WS}.old/`, '/sites/%2e%2e/', '/sites/a%2Fb/']) {
+    for (const url of ['/sites/.work/', `/sites/${WS}.old/`, '/sites/a%2Fb/']) {
       expect((await get(url)).status).toBe(404);
     }
     expect((await get(`/sites/.work/${WS}/out/index.html`)).status).toBe(404);
+    // `%2e%2e` dinormalisasi parser URL menjadi `/`: hasilnya indeks, bukan file di luar situs.
+    const dotdot = await get('/sites/%2e%2e/');
+    expect(await dotdot.text()).toContain('Situs knowledge-arch');
+  });
+
+  it('indeks di / dan /sites/ mendaftar situs yang sudah dibangun saja', async () => {
+    for (const url of ['/', '/sites', '/sites/']) {
+      const res = await get(url);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      expect(html).toContain(`href="/sites/${WS}/"`);
+      // Judul situs di-escape; folder tanpa index.html / folder kerja tidak tampil.
+      expect(html).toContain('Docs &#38; &#60;Contoh&#62;');
+      expect(html).not.toContain('.work');
+      expect(html).not.toContain('.old');
+    }
+  });
+
+  it('indeks kosong dan situs belum dibangun menjelaskan cara Publish', async () => {
+    const empty = createSitesApp(path.join(root, 'tidak-ada'));
+    const res = await empty.request('http://sites.test/');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('Belum ada situs');
+    const missing = await get('/sites/belum-ada/');
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('content-type')).toMatch(/text\/html/);
+    expect(await missing.text()).toContain('Publish');
   });
 
   it('404 untuk workspace tanpa build dan percent-encoding rusak = 400', async () => {
@@ -112,5 +139,14 @@ describe('siteBuiltAt', () => {
     expect(await siteBuiltAt(root, 'belum-ada')).toBeNull();
     expect(await siteBuiltAt(root, '.work')).toBeNull();
     expect(await siteBuiltAt(root, '../other')).toBeNull();
+  });
+});
+
+describe('listSites', () => {
+  it('hanya situs dengan index.html, judul dari <title>', async () => {
+    const sites = await listSites(root);
+    expect(sites.map((site) => site.id).sort()).toEqual([WS, 'other'].sort());
+    expect(sites.find((site) => site.id === WS)?.title).toBe('Docs & <Contoh>');
+    expect(sites.find((site) => site.id === 'other')?.title).toBe('other');
   });
 });

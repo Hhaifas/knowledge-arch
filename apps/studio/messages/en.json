@@ -14,9 +14,11 @@
   "auth": {
     "title": "Sign in to Studio",
     "subtitle": "Write and manage documentation stored in Git.",
+    "titleSignUp": "Create an account",
+    "subtitleSignUp": "Just an email and password. Your name is taken from the email.",
+    "backHome": "Back to home",
     "signIn": "Sign in",
     "signUp": "Sign up",
-    "name": "Name",
     "email": "Email",
     "password": "Password",
     "toSignUp": "No account yet? Sign up",
@@ -32,6 +34,14 @@
     "continueWith": {
       "github": "Continue with GitHub",
       "google": "Continue with Google"
+    },
+    "errors": {
+      "userExists": "This email is already registered. Enter that account’s password to sign in.",
+      "invalidCredentials": "Incorrect email or password.",
+      "invalidEmail": "Invalid email format.",
+      "passwordTooShort": "Password must be at least 8 characters.",
+      "passwordTooLong": "Password is too long (max 128 characters).",
+      "emailNotVerified": "Email not verified yet. Check your inbox."
     }
   },
   "dashboard": {

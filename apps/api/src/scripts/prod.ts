@@ -88,6 +88,23 @@ function build(): void {
   });
 }
 
+/** Alamat yang dibuka pengguna; mode produksi tidak punya dev server reader di :3001. */
+function printUrls(target: StartTarget): void {
+  const lines: string[] = [];
+  if (target !== 'api')
+    lines.push(`studio : http://localhost:${process.env.STUDIO_PORT || '3002'}`);
+  if (target !== 'studio') {
+    lines.push(`api    : http://localhost:${process.env.API_PORT || '4000'}`);
+    const sitesPort = process.env.SITES_PORT || '3003';
+    lines.push(
+      sitesPort === '0'
+        ? 'reader : SITES_PORT=0, situs hasil build disajikan server lain'
+        : `reader : http://localhost:${sitesPort}/ (situs hasil build; tidak ada dev server di :3001)`,
+    );
+  }
+  console.log(`[prod] ${lines.join('\n[prod] ')}`);
+}
+
 function start(target: StartTarget): void {
   const gitAvailable = target !== 'studio' && spawnSync('git', ['--version']).status === 0;
   report(
@@ -109,6 +126,7 @@ function start(target: StartTarget): void {
     if (process.env.STUDIO_HOST) args.push('--hostname', process.env.STUDIO_HOST);
     procs.push(run('studio', args, studioDir, env));
   }
+  printUrls(target);
   const stopAll = (code: number) => {
     for (const { child } of procs) if (child.exitCode === null) child.kill();
     process.exit(code);

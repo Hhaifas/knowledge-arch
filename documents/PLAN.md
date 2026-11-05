@@ -112,5 +112,6 @@ Jika breakdown di bawah perlu diubah, perbarui file ini dan catat alasannya di D
 - [x] Dokumentasi final (README, diagram arsitektur, panduan deploy)
 - [x] Mode produksi ringan tanpa Docker: `build:prod`, `start:prod`/`start:api`/`start:studio` dengan preflight env, `documents/RUNBOOK.md` + ukuran memori (D-053)
 - [x] Situs hasil build disajikan API (`/sites/<id>/`, port sendiri), "Buka di Reader" ke situs itu, status build di header studio (D-054)
+- [x] Indeks situs di :3003 + alamat reader dicetak `start:prod`; login punya jalan kembali ke landing, "Mulai menulis" membuka form daftar (D-055)
 
 **Selesai bila:** semua kriteria di SPEC bagian 10 terpenuhi.

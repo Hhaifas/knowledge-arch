@@ -43,6 +43,16 @@ describe('checkStart', () => {
     expect(result.errors.join('\n')).toMatch(/BUILD_APPROVED_WORKSPACES/);
   });
 
+  it('BUILD_BASE_URL dengan ID tetap diberi peringatan khusus, nilai lain peringatan umum', () => {
+    const env = { BETTER_AUTH_SECRET: SECRET, BUILD_APPROVED_WORKSPACES: 'ws-1' };
+    const fixed = checkStart({ ...env, BUILD_BASE_URL: '/sites/ws-1/' }, ready);
+    expect(fixed.warnings.join('\n')).toMatch(/berisi ID tetap/);
+    const root = checkStart({ ...env, BUILD_BASE_URL: '/' }, ready);
+    expect(root.warnings.join('\n')).toMatch(/kehilangan aset/);
+    const ok = checkStart(env, ready);
+    expect(ok.warnings.join('\n')).not.toMatch(/BUILD_BASE_URL/);
+  });
+
   it('BUILD_REQUIRE_APPROVAL=false hanya peringatan', () => {
     const result = checkStart(
       { BETTER_AUTH_SECRET: SECRET, BUILD_REQUIRE_APPROVAL: 'false' },

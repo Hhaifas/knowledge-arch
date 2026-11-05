@@ -111,8 +111,11 @@ export function checkStart(source: NodeJS.ProcessEnv, ctx: StartContext): Prefli
       }
       if (parsed.SITES_PORT > 0 && parsed.BUILD_BASE_URL !== '/sites/{id}/') {
         warnings.push(
-          `BUILD_BASE_URL=${parsed.BUILD_BASE_URL} tidak cocok dengan listener situs API ` +
-            '(/sites/<id>/, SITES_PORT): situs yang disajikan API akan kehilangan aset.',
+          /^\/sites\/[A-Za-z0-9_-]+\/$/.test(parsed.BUILD_BASE_URL)
+            ? `BUILD_BASE_URL=${parsed.BUILD_BASE_URL} berisi ID tetap: hanya workspace itu yang ` +
+                'asetnya termuat. Pakai /sites/{id}/ agar berlaku untuk semua workspace.'
+            : `BUILD_BASE_URL=${parsed.BUILD_BASE_URL} tidak cocok dengan listener situs API ` +
+                '(/sites/<id>/, SITES_PORT): situs yang disajikan API akan kehilangan aset.',
         );
       }
       if (parsed.DATABASE_URL.startsWith('pglite://')) {

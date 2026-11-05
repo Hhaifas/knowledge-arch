@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { UnsafePathError, resolveInsideRoot } from '../lib/path-safety.ts';
@@ -80,6 +80,41 @@ async function fileResponse(file: string, status: 200 | 404, immutable: boolean)
   });
 }
 
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+/** Entitas dasar di <title> hasil Docusaurus (lalu di-escape ulang saat ditampilkan). */
+const decodeEntities = (value: string) =>
+  value.replace(/&(amp|lt|gt|quot|#39);/g, (match, name: string) => ENTITIES[name] ?? match);
+
+/** Halaman HTML kecil tanpa skrip untuk indeks dan pesan "belum dibangun". */
+function infoPage(title: string, body: string): string {
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>
+<style>body{font:15px/1.6 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem;color:#1f2328}
+a{color:#0b5cad}li{margin:.25rem 0}small{color:#656d76}@media(prefers-color-scheme:dark){body{background:#0d1117;color:#e6edf3}a{color:#58a6ff}small{color:#8b949e}}</style>
+</head><body><h1>${escapeHtml(title)}</h1>${body}</body></html>`;
+}
+
+/** Situs yang sudah dibangun: ID, judul dari `<title>` index.html, dan waktu build. */
+export async function listSites(sitesDir: string) {
+  const entries = await readdir(sitesDir, { withFileTypes: true }).catch(() => []);
+  const sites: { id: string; title: string; builtAt: string }[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !SITE_ID.test(entry.name)) continue;
+    const builtAt = await siteBuiltAt(sitesDir, entry.name);
+    if (!builtAt) continue;
+    const html = await readFile(path.join(sitesDir, entry.name, 'index.html'), 'utf8');
+    const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
+    sites.push({ id: entry.name, title: title ? decodeEntities(title) : entry.name, builtAt });
+  }
+  return sites.sort((a, b) => b.builtAt.localeCompare(a.builtAt));
+}
+
+const NOT_BUILT_HINT =
+  '<p>Situs ini belum dibangun. Buka workspace di studio lalu tekan <b>Publish</b> ' +
+  '(atau <b>Build reader</b>) dan tunggu status build <b>berhasil</b>.</p>';
+
 /**
  * Situs reader hasil build (`DATA_DIR/sites/<id>/`) di `/sites/<id>/` (D-054). Situs berisi
  * JS dari MDX penulis, jadi aplikasi ini **harus** didengarkan di port/origin sendiri
@@ -96,6 +131,27 @@ export function createSitesApp(sitesDir: string) {
     c.header('X-Frame-Options', 'SAMEORIGIN');
   });
 
+  // Indeks situs: pengunjung yang membuka http://localhost:<SITES_PORT>/ tidak buntu di 404.
+  const index = async () => {
+    const sites = await listSites(sitesDir);
+    const body =
+      sites.length === 0
+        ? `<p>Belum ada situs yang dibangun.</p>${NOT_BUILT_HINT}`
+        : `<ul>${sites
+            .map(
+              (site) =>
+                `<li><a href="${PREFIX}${site.id}/">${escapeHtml(site.title)}</a> ` +
+                `<small>${site.id} · ${site.builtAt}</small></li>`,
+            )
+            .join('')}</ul>`;
+    return new Response(infoPage('Situs knowledge-arch', body), {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
+    });
+  };
+  app.get('/', index);
+  app.get('/sites', index);
+  app.get('/sites/', index);
+
   app.get('/sites/:id', (c) => {
     const id = c.req.param('id');
     return SITE_ID.test(id) ? c.redirect(`${PREFIX}${id}/`, 301) : c.notFound();
@@ -106,7 +162,7 @@ export function createSitesApp(sitesDir: string) {
     if (!SITE_ID.test(id)) return c.notFound();
     const siteRoot = path.join(sitesDir, id);
     if (!(await stat(siteRoot).catch(() => null))?.isDirectory()) {
-      return c.text('Situs belum dibangun', 404);
+      return c.html(infoPage('Situs belum dibangun', NOT_BUILT_HINT), 404);
     }
 
     // Path mentah (masih ter-encode) agar `%2e%2e` dsb. diperiksa setelah decode di sini.
