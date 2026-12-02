@@ -10,6 +10,7 @@ import { handleError, httpError } from './http/errors.ts';
 import { clientIp, sessionMiddleware } from './http/middleware.ts';
 import { rateLimit } from './lib/rate-limit.ts';
 import { aiRoutes } from './routes/ai.ts';
+import { analyticsRoutes } from './routes/analytics.ts';
 import { assetRoutes } from './routes/assets.ts';
 import { branchRoutes } from './routes/branches.ts';
 import { buildRoutes } from './routes/builds.ts';
@@ -120,6 +121,7 @@ export function createApp(
   app.route('/', settingsRoutes(services));
   app.route('/', remoteRoutes(services, options));
   app.route('/', aiRoutes(services));
+  app.route('/', analyticsRoutes(services));
 
   app.get('/openapi.json', (c) => {
     const doc = app.getOpenAPI31Document({

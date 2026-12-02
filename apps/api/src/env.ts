@@ -114,6 +114,8 @@ const envSchema = z
      * Pemalsuan header hanya memengaruhi hitungan pengunjung, bukan rate limit login/API.
      */
     ANALYTICS_TRUST_PROXY: booleanFlag('false'),
+    /** Kunjungan reader lebih tua dari ini dihapus saat API start dan setiap 24 jam (D-057). */
+    ANALYTICS_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(180),
     /** Feature flag AI assist (SPEC 5.4 no. 15, D-047); butuh ANTHROPIC_API_KEY. */
     AI_ASSIST: booleanFlag('false'),
     ANTHROPIC_API_KEY: z.string().optional(),

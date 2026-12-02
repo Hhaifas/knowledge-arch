@@ -152,6 +152,10 @@ export class WorkspaceStorage {
     return this.#repo(workspaceId).fileAuthors(commit);
   }
 
+  async fileUpdatedAt(workspaceId: string, ref: string) {
+    return this.#repo(workspaceId).fileUpdatedAt(ref);
+  }
+
   /** ZIP isi workspace pada sebuah ref (export). */
   async exportZip(
     workspaceId: string,

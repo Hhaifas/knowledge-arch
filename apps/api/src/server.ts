@@ -4,6 +4,7 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { createAiProvider } from './ai/assist.ts';
 import { hitRoutes, pageViewRecorder } from './analytics/collector.ts';
+import { prunePageViews } from './analytics/service.ts';
 import { createApp } from './app.ts';
 import { createAuth } from './auth/auth.ts';
 import { createDocusaurusRunner, guardApproved } from './build/docusaurus-runner.ts';
@@ -164,8 +165,19 @@ async function main(): Promise<void> {
     );
   });
 
+  // Retensi kunjungan reader (D-057): saat start lalu setiap 24 jam; gagal tidak menghentikan API.
+  const prune = () =>
+    prunePageViews(db, env.ANALYTICS_RETENTION_DAYS).then(
+      (n) => n > 0 && console.log(`[api] ${n} kunjungan reader lama dihapus`),
+      (error: unknown) => console.error('[api] retensi kunjungan gagal:', error),
+    );
+  void prune();
+  const pruneTimer = setInterval(() => void prune(), 24 * 60 * 60 * 1000);
+  pruneTimer.unref();
+
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => {
+      clearInterval(pruneTimer);
       builds.dispose();
       void collab.close();
       sitesServer?.close();
