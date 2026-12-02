@@ -66,6 +66,8 @@ services:
       DATA_DIR: /data
       READER_DIR: /app/apps/reader
       BUILD_BASE_URL: /{id}/
+      # Situs mengirim pesan navigasi hanya ke studio ini (D-059).
+      STUDIO_ORIGIN: ${STUDIO_ORIGIN:-http://localhost:3002}
     volumes:
       - type: volume
         source: ka-data
@@ -95,7 +97,10 @@ services:
     image: nginx:1.27-alpine
     volumes:
       - ka-sites:/usr/share/nginx/html:ro
-      - ./deploy/nginx-sites.conf:/etc/nginx/conf.d/default.conf:ro
+      # Template: image nginx mengisi ${STUDIO_ORIGIN} lalu menulis conf.d/default.conf.
+      - ./deploy/nginx-sites.conf:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      STUDIO_ORIGIN: ${STUDIO_ORIGIN:-http://localhost:3002}
     ports: ['8080:80']
     # Hanya untuk meneruskan /__ka/hit ke API.
     depends_on:

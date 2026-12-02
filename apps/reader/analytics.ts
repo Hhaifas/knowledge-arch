@@ -9,6 +9,8 @@ export interface AnalyticsFields {
   kaAnalyticsUrl: string | null;
   /** Prefiks `metadata.source` Docusaurus untuk folder docs workspace (`@site/...`). */
   kaDocsSource: string;
+  /** Satu-satunya origin penerima pesan navigasi saat situs disematkan studio (D-059). */
+  kaStudioOrigin: string | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,11 +41,26 @@ export function resolveAnalytics(
       ? undefined
       : `http://localhost:${env.SITES_PORT || 3003}/__ka/hit`;
   const url = analyticsUrl(env.KA_ANALYTICS_URL ?? devDefault);
-  const valid = UUID.test(siteId) && url !== null && env.SITES_PORT !== '0';
+  const known = UUID.test(siteId);
   const relDocs = path.relative(options.siteDir, options.docsDir).split(path.sep).join('/');
   return {
-    kaSiteId: valid ? siteId.toLowerCase() : null,
-    kaAnalyticsUrl: valid ? url : null,
+    kaSiteId: known ? siteId.toLowerCase() : null,
+    kaAnalyticsUrl: known && env.SITES_PORT !== '0' ? url : null,
     kaDocsSource: `@site/${relDocs}/`,
+    kaStudioOrigin: studioOrigin(
+      env.KA_STUDIO_ORIGIN ??
+        (env.KA_ISOLATED_BUILD === '1' ? undefined : env.STUDIO_ORIGIN || 'http://localhost:3002'),
+    ),
   };
+}
+
+/** Origin studio (http/https saja); tanpa path, agar cocok persis dengan `event.origin`. */
+function studioOrigin(value: string | undefined): string | null {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
+  } catch {
+    return null;
+  }
 }

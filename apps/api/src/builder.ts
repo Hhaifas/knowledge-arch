@@ -23,6 +23,8 @@ const env = z
     BUILD_SSG_WORKERS: z.coerce.number().int().min(1).max(16).default(2),
     BUILD_BASE_URL: z.string().default('/'),
     DOCUSAURUS_FASTER: z.enum(['true', 'false']).default('true'),
+    /** Origin studio yang menyematkan situs (jembatan navigasi, D-059). Kosong = mati. */
+    STUDIO_ORIGIN: z.union([z.url(), z.literal('')]).default(''),
   })
   .parse(process.env);
 
@@ -38,6 +40,7 @@ const runner = createDocusaurusRunner({
   // Kebijakan persetujuan ditegakkan API (route dan antrean) sebelum meminta builder.
   approved: null,
   baseUrl: env.BUILD_BASE_URL,
+  studioOrigin: env.STUDIO_ORIGIN,
 });
 
 const server = createBuilderServer({ runner, token: env.BUILDER_TOKEN });

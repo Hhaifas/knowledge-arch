@@ -89,6 +89,7 @@ async function main(): Promise<void> {
           ssgWorkers: env.BUILD_SSG_WORKERS,
           approved,
           baseUrl: env.BUILD_BASE_URL,
+          studioOrigin: env.STUDIO_ORIGIN,
         });
   const builds = new BuildQueue({
     debounceMs: env.BUILD_DEBOUNCE_MS,
@@ -145,6 +146,7 @@ async function main(): Promise<void> {
       ? serve(
           {
             fetch: createSitesApp(path.join(env.DATA_DIR, 'sites'), {
+              frameAncestors: [env.STUDIO_ORIGIN],
               hits: hitRoutes({
                 record: pageViewRecorder(db),
                 allowedOrigins: env.READER_DEV_ORIGIN ? [env.READER_DEV_ORIGIN] : [],

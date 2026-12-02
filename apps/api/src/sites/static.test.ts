@@ -171,3 +171,21 @@ describe('penerima kunjungan di listener situs', () => {
     expect((await app.request('http://sites.test/__ka/hit', { method: 'POST' })).status).toBe(404);
   });
 });
+
+describe('framing situs', () => {
+  it('tanpa studio: hanya origin sendiri (X-Frame-Options)', async () => {
+    const res = await get(`/sites/${WS}/`);
+    expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+    expect(res.headers.get('content-security-policy')).toBeNull();
+  });
+
+  it('dengan studio: frame-ancestors memuat origin studio saja', async () => {
+    const framed = createSitesApp(root, { frameAncestors: ['http://localhost:3002/path'] });
+    const res = await framed.request(`http://sites.test/sites/${WS}/`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-security-policy')).toBe(
+      "frame-ancestors 'self' http://localhost:3002",
+    );
+    expect(res.headers.get('x-frame-options')).toBeNull();
+  });
+});

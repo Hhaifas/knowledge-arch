@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveAnalytics } from '../analytics';
-import { buildHit, sourcePath } from '../src/analytics/hit';
+import { buildHit, readerPageMessage, sourcePath } from '../src/analytics/hit';
 
 const ID = '0b3e4c8a-1f2d-4e5f-8a9b-0c1d2e3f4a5b';
 const siteDir = path.resolve('apps/reader');
@@ -33,8 +33,51 @@ describe('resolveAnalytics', () => {
       resolveAnalytics(options, { KA_SITE_ID: ID, KA_ANALYTICS_URL: 'javascript:alert(1)' })
         .kaAnalyticsUrl,
     ).toBeNull();
-    expect(resolveAnalytics(options, { KA_ANALYTICS_URL: '//evil.example/x' }).kaSiteId).toBeNull();
-    expect(resolveAnalytics(options, { SITES_PORT: '0' }).kaSiteId).toBeNull();
+    expect(
+      resolveAnalytics(options, { KA_ANALYTICS_URL: '//evil.example/x' }).kaAnalyticsUrl,
+    ).toBeNull();
+    expect(resolveAnalytics(options, { SITES_PORT: '0' }).kaAnalyticsUrl).toBeNull();
+  });
+
+  it('origin studio untuk jembatan navigasi: hanya origin http(s), tanpa path', () => {
+    expect(resolveAnalytics(options, {}).kaStudioOrigin).toBe('http://localhost:3002');
+    expect(
+      resolveAnalytics(options, { STUDIO_ORIGIN: 'https://studio.contoh.id/' }).kaStudioOrigin,
+    ).toBe('https://studio.contoh.id');
+    // Build antrean: hanya dari KA_STUDIO_ORIGIN yang diteruskan builder (bukan .env server).
+    expect(
+      resolveAnalytics(options, { KA_ISOLATED_BUILD: '1', STUDIO_ORIGIN: 'http://x.test' })
+        .kaStudioOrigin,
+    ).toBeNull();
+    expect(
+      resolveAnalytics(options, { KA_ISOLATED_BUILD: '1', KA_STUDIO_ORIGIN: 'http://x.test:3002' })
+        .kaStudioOrigin,
+    ).toBe('http://x.test:3002');
+    expect(
+      resolveAnalytics(options, { KA_STUDIO_ORIGIN: 'javascript:x' }).kaStudioOrigin,
+    ).toBeNull();
+    expect(resolveAnalytics(options, { KA_STUDIO_ORIGIN: '' }).kaStudioOrigin).toBeNull();
+  });
+});
+
+describe('readerPageMessage', () => {
+  it('membawa site, path, source, dan judul', () => {
+    expect(
+      readerPageMessage({
+        siteId: ID,
+        pathname: '/sites/x/panduan',
+        metadataSource: '@site/ws/docs/panduan.md',
+        docsPrefix: '@site/ws/docs/',
+        title: 'Panduan',
+      }),
+    ).toEqual({
+      type: 'ka:reader-page',
+      version: 1,
+      site: ID,
+      path: '/sites/x/panduan',
+      source: 'docs/panduan.md',
+      title: 'Panduan',
+    });
   });
 });
 

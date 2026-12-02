@@ -120,15 +120,25 @@ const NOT_BUILT_HINT =
  * JS dari MDX penulis, jadi aplikasi ini **harus** didengarkan di port/origin sendiri
  * (`SITES_PORT`), tidak pernah di origin API atau studio.
  */
-export function createSitesApp(sitesDir: string, options: { hits?: Hono } = {}) {
+export function createSitesApp(
+  sitesDir: string,
+  options: { hits?: Hono; frameAncestors?: readonly string[] } = {},
+) {
   const app = new Hono();
+  const ancestors = (options.frameAncestors ?? []).map((o) => new URL(o).origin);
 
   app.use('*', async (c, next) => {
     await next();
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // Situs tidak boleh disematkan oleh origin lain (clickjacking).
-    c.header('X-Frame-Options', 'SAMEORIGIN');
+    // Clickjacking: hanya situs sendiri dan studio (panel Reader di dashboard, D-059) yang boleh
+    // menyematkan. frame-ancestors menggantikan X-Frame-Options di browser modern; XFO hanya
+    // dikirim bila tidak ada studio yang diizinkan, karena XFO tidak bisa memuat daftar origin.
+    if (ancestors.length > 0) {
+      c.header('Content-Security-Policy', `frame-ancestors 'self' ${ancestors.join(' ')}`);
+    } else {
+      c.header('X-Frame-Options', 'SAMEORIGIN');
+    }
   });
 
   // Penerima kunjungan (D-057): satu origin dengan situs, jadi beacon tidak butuh CORS.

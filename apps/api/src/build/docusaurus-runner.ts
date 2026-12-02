@@ -23,6 +23,11 @@ export interface DocusaurusRunnerOptions {
   approved: readonly string[] | null;
   /** Template `baseUrl` situs; `{id}` diganti ID workspace (D-048). Default `/`. */
   baseUrl?: string;
+  /**
+   * Origin studio yang boleh menerima pesan navigasi situs (`postMessage`, D-059). Kosong = situs
+   * tidak pernah mengirim pesan ke halaman induk.
+   */
+  studioOrigin?: string;
 }
 
 /** `baseUrl` situs untuk satu workspace dari template (mis. `/{id}/`). */
@@ -106,6 +111,7 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
           // Kunjungan dikirim ke origin situs sendiri (listener situs atau proxy nginx, D-057).
           KA_SITE_ID: workspaceId,
           KA_ANALYTICS_URL: '/__ka/hit',
+          KA_STUDIO_ORIGIN: options.studioOrigin ?? '',
           DOCUSAURUS_GENERATED_FILES_DIR_NAME: path.join(workDir, 'generated'),
           DOCUSAURUS_FASTER: options.faster ? 'true' : 'false',
           DOCUSAURUS_SSG_WORKER_THREAD_COUNT: String(options.ssgWorkers),

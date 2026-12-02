@@ -3,20 +3,27 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import DocItem from '@theme-original/DocItem';
 import type { Props } from '@theme/DocItem';
 import { useEffect, type ReactNode } from 'react';
-import { buildHit, sendHit } from '../../analytics/hit';
+import { buildHit, notifyParent, readerPageMessage, sendHit } from '../../analytics/hit';
 
 // Referrer luar hanya berlaku untuk halaman pertama; navigasi SPA berikutnya bukan rujukan baru.
 let firstHit = true;
 
-/** Bungkus DocItem: catat kunjungan setiap halaman dokumen dibuka (D-057). */
+const field = (fields: Record<string, unknown>, key: string) =>
+  typeof fields[key] === 'string' ? fields[key] : null;
+
+/**
+ * Bungkus DocItem: catat kunjungan setiap halaman dokumen dibuka (D-057) dan, bila situs
+ * disematkan studio, beri tahu halaman induk dokumen mana yang sedang dibuka (D-059).
+ */
 export default function DocItemWithAnalytics(props: Props): ReactNode {
   const { siteConfig } = useDocusaurusContext();
   const { pathname } = useLocation();
   const fields = siteConfig.customFields ?? {};
-  const siteId = typeof fields.kaSiteId === 'string' ? fields.kaSiteId : null;
-  const url = typeof fields.kaAnalyticsUrl === 'string' ? fields.kaAnalyticsUrl : null;
-  const docsPrefix = typeof fields.kaDocsSource === 'string' ? fields.kaDocsSource : '';
-  const source = props.content.metadata.source;
+  const siteId = field(fields, 'kaSiteId');
+  const url = field(fields, 'kaAnalyticsUrl');
+  const studioOrigin = field(fields, 'kaStudioOrigin');
+  const docsPrefix = field(fields, 'kaDocsSource') ?? '';
+  const { source, title } = props.content.metadata;
 
   useEffect(() => {
     if (!siteId || !url) return;
@@ -24,6 +31,14 @@ export default function DocItemWithAnalytics(props: Props): ReactNode {
     firstHit = false;
     sendHit(url, buildHit({ siteId, pathname, metadataSource: source, docsPrefix, referrer }));
   }, [siteId, url, docsPrefix, pathname, source]);
+
+  useEffect(() => {
+    if (!studioOrigin) return;
+    notifyParent(
+      studioOrigin,
+      readerPageMessage({ siteId, pathname, metadataSource: source, docsPrefix, title }),
+    );
+  }, [studioOrigin, siteId, docsPrefix, pathname, source, title]);
 
   return <DocItem {...props} />;
 }
