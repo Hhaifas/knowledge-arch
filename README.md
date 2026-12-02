@@ -6,9 +6,7 @@ Platform dokumentasi Markdown/MDX berbasis Git.
 - **Studio** (`apps/studio`): aplikasi Next.js untuk menulis dan mengelola file `.md` / `.mdx`.
 - **API** (`apps/api`): Hono + Zod, satu-satunya pintu tulis ke Git.
 
-Spesifikasi: [`documents/SPEC.md`](documents/SPEC.md) · Rencana: [`documents/PLAN.md`](documents/PLAN.md) · Keputusan: [`documents/DECISIONS.md`](documents/DECISIONS.md)
-
-> Status: **Fase 6 (polish dan rilis)**. Semua fitur SPEC sudah ada; lihat `documents/PLAN.md` untuk butir yang belum terverifikasi.
+> Status: **Fase 6 (polish dan rilis)**, ditambah unggah file lewat Explorer dan dashboard analitik dengan panel Reader tertanam.
 
 ## Prasyarat
 
@@ -55,14 +53,17 @@ flowchart LR
   A -- "antrean build (concurrency 1)" --> B[Builder terisolasi<br/>Docusaurus]
   G -- read-only --> B
   B --> O[(Situs statis<br/>data/sites/ID)]
-  O --> N[Server statis<br/>origin terpisah :8080]
+  O --> N[Server situs<br/>origin terpisah :3003 / :8080]
   V[Pembaca] --> N
+  N -- "kunjungan POST /__ka/hit" --> A
+  S -. "iframe panel Reader (analitik)" .-> N
   G -. dev: WORKSPACE_PATH .-> R[Reader dev :3001]
 ```
 
 - **API adalah satu-satunya pintu tulis ke Git.** Satu simpan = satu commit atas nama user.
-- **Kolaborasi:** Yjs lewat WebSocket `/collab/:workspaceId/*path`; room diisi server dari Git, simpan tetap lewat API (D-039).
-- **Build:** dev memakai dev server Docusaurus (HMR) yang menunjuk worktree; produksi membangun `main` di container builder tanpa secret dan tanpa internet, hasilnya disajikan dari origin terpisah (D-043, D-048).
+- **Kolaborasi:** Yjs lewat WebSocket `/collab/:workspaceId/*path`; room diisi server dari Git, simpan tetap lewat API.
+- **Build:** dev memakai dev server Docusaurus (HMR) yang menunjuk worktree; produksi membangun `main` di container builder tanpa secret dan tanpa internet, hasilnya disajikan dari origin terpisah.
+- **Analitik:** situs mencatat kunjungan ke origin situs itu sendiri (tanpa cookie, tanpa IP); studio menampilkan statistik dan menyematkan situs di panel samping.
 
 ## Struktur
 
@@ -86,6 +87,8 @@ data/         workspaces/ dan sites/ (gitignored)
 Buka `http://localhost:3002` (butuh `pnpm dev:api` dan `pnpm dev:studio`), masuk dengan akun dari `pnpm seed` (`demo@knowledge-arch.local` / `demo-password-123`) atau daftar akun baru.
 
 - Explorer: klik kanan untuk file/folder baru, ganti nama (F2), duplikat, hapus (Del); seret untuk memindah.
+- Unggah file dari komputer (`.md`, `.mdx`, png/jpg/gif/webp/avif): tombol **Unggah** di Explorer (ke `docs/`), klik kanan folder → **Unggah ke sini**, atau seret file ke folder. Semua file masuk dalam satu commit; bila ada nama yang sudah dipakai, seluruh unggahan dibatalkan dan tidak ada file yang tertimpa.
+- **Analitik:** ikon grafik di header workspace membuka `/w/<id>/analytics` (lihat bagian [Analitik](#analitik)).
 - Editor source (CodeMirror 6) dengan lint MDX, mode **Source** atau **Split** (preview di sebelah kanan, ikut scroll editor).
 - `Ctrl+S` = simpan = satu commit. Ketikan yang belum disimpan dicadangkan sebagai draf lokal di browser.
 - Bila orang lain menyimpan file yang sama lebih dulu, Studio menampilkan dialog konflik; tidak ada yang ditimpa tanpa pilihan Anda.
@@ -98,6 +101,7 @@ Buka `http://localhost:3002` (butuh `pnpm dev:api` dan `pnpm dev:studio`), masuk
 - Auth: Better Auth di `/auth/*` (dari browser lewat studio: `/api/auth/*`). Email + password, magic link, dan OAuth GitHub/Google (bila dikonfigurasi). Token API (`Bearer ka_…`) dibuat di Settings workspace.
 - Peran per workspace: Owner, Admin, Editor, Viewer.
 - Satu simpan = satu commit atas nama user. Kirim `baseSha` (SHA yang terakhir dibaca, atau `null` untuk file baru); bila file sudah berubah, API membalas `409` dengan `currentSha`.
+- Unggah banyak file: `POST /workspaces/:id/files:upload` (multipart). Analitik: `GET /workspaces/:id/analytics/reader|activity|content`.
 - Data di `DATA_DIR` (default `data/`):
 
 ```
@@ -124,15 +128,32 @@ pnpm dev:api
 $env:WORKSPACE_PATH = '<path dari output seed>'; pnpm dev:reader
 ```
 
-Build produksi per workspace lewat antrean API: `POST /workspaces/:id/build` (concurrency 1, debounce 3 detik, proses terpisah dengan batas waktu dan memori). Status di `GET /workspaces/:id/build/status` (juga tampil di header studio), hasil di `data/sites/<id>/`, disajikan API di origin sendiri `http://localhost:3003/sites/<id>/` (`SITES_PORT`, D-054). Tombol "Buka di Reader" membuka situs ini, bukan dev server.
+Build produksi per workspace lewat antrean API: `POST /workspaces/:id/build` (concurrency 1, debounce 3 detik, proses terpisah dengan batas waktu dan memori). Status di `GET /workspaces/:id/build/status` (juga tampil di header studio), hasil di `data/sites/<id>/`, disajikan API di origin sendiri `http://localhost:3003/sites/<id>/` (`SITES_PORT`). Tombol "Buka di Reader" membuka situs ini, bukan dev server.
 
 Build manual: `pnpm --filter @knowledge-arch/reader build` (memakai Docusaurus Faster bila `DOCUSAURUS_FASTER=true`).
 
+## Analitik
+
+Halaman `/w/<id>/analytics` di studio, untuk semua anggota workspace:
+
+- **Kunjungan Reader:** kunjungan dan pengunjung per hari, halaman terpopuler, dan situs rujukan (rentang 7/30/90 hari).
+- **Aktivitas Studio:** simpan/ubah file, unggahan, publish, dan build dari audit log; kontributor teratas dan aktivitas terbaru.
+- **Kesehatan konten:** jumlah dokumen, dokumen yang tidak berubah lebih dari 90 hari, dan ringkasan panel Problems.
+- **Panel Reader** di sisi kanan: klik halaman atau dokumen untuk membukanya tanpa pindah tab; panel menampilkan judul halaman yang sedang dibuka dan tombol **Edit di Studio**.
+
+Cara data kunjungan terkumpul:
+
+- Setiap halaman dokumen di situs mengirim satu kunjungan ke `POST /__ka/hit` di origin situs itu sendiri (listener situs `:3003`, atau nginx `sites` yang meneruskannya ke API).
+- Tanpa cookie dan tanpa IP. Pengunjung dihitung dengan hash yang berganti setiap hari, jadi "pengunjung" berarti pengunjung unik per hari.
+- Kunjungan dari panel Reader di studio tidak dihitung. Data lebih tua dari `ANALYTICS_RETENTION_DAYS` (default 180) dihapus otomatis.
+- Situs yang dibangun sebelum fitur ini belum mengirim kunjungan: tekan **Publish** atau **Build reader** sekali.
+- Dev reader `:3001` ikut mencatat bila `WORKSPACE_PATH` menunjuk worktree workspace API (`data/workspaces/<id>/main`); origin-nya diizinkan lewat `READER_DEV_ORIGIN`.
+
 ## Fitur opsional
 
-- **AI assist** (Improve / Summarize / Translate pada seleksi di editor source): `AI_ASSIST=true` + `ANTHROPIC_API_KEY`. Usulan selalu ditinjau sebelum diterapkan; teks seleksi dikirim ke Anthropic (D-047).
-- **Magic link / OAuth GitHub & Google:** isi `SMTP_URL` dan `*_CLIENT_ID`/`*_CLIENT_SECRET` (D-046).
-- **Remote Git** (push/pull HTTPS per workspace) di Settings workspace (D-042).
+- **AI assist** (Improve / Summarize / Translate pada seleksi di editor source): `AI_ASSIST=true` + `ANTHROPIC_API_KEY`. Usulan selalu ditinjau sebelum diterapkan; teks seleksi dikirim ke Anthropic.
+- **Magic link / OAuth GitHub & Google:** isi `SMTP_URL` dan `*_CLIENT_ID`/`*_CLIENT_SECRET`.
+- **Remote Git** (push/pull HTTPS per workspace) di Settings workspace.
 
 ## Deploy (Docker Compose)
 
@@ -149,9 +170,9 @@ docker compose exec api node --import tsx src/scripts/seed.ts   # opsional: user
 
 | Service  | URL                               | Catatan                                                               |
 | -------- | --------------------------------- | --------------------------------------------------------------------- |
-| studio   | http://localhost:3002             | Preview MDX di http://127.0.0.1:3002 (origin berbeda, D-029)          |
+| studio   | http://localhost:3002             | Preview MDX di http://127.0.0.1:3002 (origin berbeda)                 |
 | api      | http://localhost:4000             | `/health`, `/docs`                                                    |
-| sites    | http://localhost:8080/&lt;id&gt;/ | Situs hasil build, origin terpisah dari studio/API (JS pengguna)      |
+| sites    | http://localhost:8080/&lt;id&gt;/ | Situs hasil build, origin terpisah; meneruskan `/__ka/hit` ke API     |
 | builder  | (internal)                        | Jaringan `internal`, worktree read-only, tanpa secret/DB, memori 2 GB |
 | postgres | (internal)                        | Volume `ka-pg`                                                        |
 
@@ -160,9 +181,10 @@ Catatan produksi:
 - Build hanya untuk workspace yang disetujui: isi `BUILD_APPROVED_WORKSPACES` (ID dipisah koma) atau `BUILD_REQUIRE_APPROVAL=false` bila semua penulis tepercaya.
 - Nilai studio dibakar saat `next build`: ubah build arg `API_ORIGIN`, `STUDIO_ORIGIN`, `NEXT_PUBLIC_PREVIEW_ORIGIN`, `NEXT_PUBLIC_READER_URL` (boleh memuat `{id}`) di `Dockerfile`/compose untuk domain sungguhan, dan pasang HTTPS di reverse proxy di depannya (`TRUST_PROXY=true`).
 - Preview MDX wajib di origin berbeda dari studio (subdomain terpisah), begitu juga situs hasil build.
+- `deploy/nginx-sites.conf` adalah template nginx: `${STUDIO_ORIGIN}` diisi saat container start, agar hanya studio yang boleh menyematkan situs (panel Reader). Bila dipakai di luar Docker, ganti nilainya secara manual.
 - Data: volume `ka-data` (repo Git workspace, sampah) dan `ka-sites`; cadangkan keduanya bersama database.
 
-Tanpa Docker (mode ringan, D-053): isi `.env`, lalu `pnpm build:prod` dan `pnpm start:prod` (atau `start:api` / `start:studio`). Env wajib, angka memori, VPS, dan hosting statis: `documents/RUNBOOK.md`. Builder terpisah: `BUILD_RUNNER=remote` + `pnpm --filter @knowledge-arch/api start:builder` di mesin/akun lain.
+Tanpa Docker (mode ringan): isi `.env` (variabel wajib dan penjelasannya ada di `.env.example`), lalu `pnpm build:prod` dan `pnpm start:prod` (atau `start:api` / `start:studio`); `start:prod` memeriksa env lebih dulu. Builder terpisah: `BUILD_RUNNER=remote` + `pnpm --filter @knowledge-arch/api start:builder` di mesin/akun lain.
 
 ## Keamanan (ringkas)
 
@@ -170,6 +192,6 @@ Tanpa Docker (mode ringan, D-053): isi `.env`, lalu `pnpm build:prod` dan `pnpm 
 - RBAC dicek di setiap endpoint workspace; token API terbatas ke satu workspace dan peran pembuatnya.
 - Preview MDX di iframe sandbox origin lain + CSP; impor MDX hanya dari allowlist.
 - Build Docusaurus (mengeksekusi MDX) di proses/container terpisah tanpa secret, dengan batas waktu dan memori, hanya untuk workspace yang disetujui.
-- Rate limit, batas ukuran unggahan (gambar dicek dari magic bytes, SVG ditolak), audit log untuk aksi penting.
-
-Hasil audit dan batasan yang tersisa: `documents/DECISIONS.md` (D-050).
+- Rate limit, batas ukuran unggahan (gambar dicek dari magic bytes, SVG ditolak; dokumen wajib UTF-8), audit log untuk aksi penting.
+- Penerima kunjungan `/__ka/hit` publik tetapi hanya menulis: Origin dibatasi, rate limit per IP, tanpa cookie, IP tidak disimpan.
+- Situs hasil build hanya boleh disematkan oleh studio (`frame-ancestors`); pesan navigasi situs → studio satu arah, dicek origin-nya, dan divalidasi.
