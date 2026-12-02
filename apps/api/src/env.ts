@@ -104,6 +104,16 @@ const envSchema = z
      * studio karena situs berisi JS penulis. 0 = nonaktif (mis. situs disajikan nginx).
      */
     SITES_PORT: z.coerce.number().int().min(0).max(65535).default(3003),
+    /**
+     * Origin dev reader (`pnpm dev:reader`) yang boleh mengirim kunjungan ke `/__ka/hit` selain
+     * origin situs sendiri (D-057). Kosong = hanya origin situs.
+     */
+    READER_DEV_ORIGIN: z.union([z.url(), z.literal('')]).default('http://localhost:3001'),
+    /**
+     * Percayai X-Forwarded-For hanya untuk `/__ka/hit` di API (proxy nginx situs di Compose).
+     * Pemalsuan header hanya memengaruhi hitungan pengunjung, bukan rate limit login/API.
+     */
+    ANALYTICS_TRUST_PROXY: booleanFlag('false'),
     /** Feature flag AI assist (SPEC 5.4 no. 15, D-047); butuh ANTHROPIC_API_KEY. */
     AI_ASSIST: booleanFlag('false'),
     ANTHROPIC_API_KEY: z.string().optional(),

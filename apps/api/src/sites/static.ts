@@ -120,7 +120,7 @@ const NOT_BUILT_HINT =
  * JS dari MDX penulis, jadi aplikasi ini **harus** didengarkan di port/origin sendiri
  * (`SITES_PORT`), tidak pernah di origin API atau studio.
  */
-export function createSitesApp(sitesDir: string) {
+export function createSitesApp(sitesDir: string, options: { hits?: Hono } = {}) {
   const app = new Hono();
 
   app.use('*', async (c, next) => {
@@ -130,6 +130,9 @@ export function createSitesApp(sitesDir: string) {
     // Situs tidak boleh disematkan oleh origin lain (clickjacking).
     c.header('X-Frame-Options', 'SAMEORIGIN');
   });
+
+  // Penerima kunjungan (D-057): satu origin dengan situs, jadi beacon tidak butuh CORS.
+  if (options.hits) app.route('/', options.hits);
 
   // Indeks situs: pengunjung yang membuka http://localhost:<SITES_PORT>/ tidak buntu di 404.
   const index = async () => {

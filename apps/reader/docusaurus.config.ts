@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type * as Preset from '@docusaurus/preset-classic';
 import type { Config, Plugin } from '@docusaurus/types';
 import { createExcerpt } from '@docusaurus/utils';
@@ -11,6 +12,7 @@ import {
 import { toDocusaurusOverrides } from '@knowledge-arch/mdx-kit/site-config';
 import { stripMdxComments } from '@knowledge-arch/mdx-kit/text';
 import { themes as prismThemes } from 'prism-react-renderer';
+import { resolveAnalytics } from './analytics';
 import { loadRootEnv, loadSiteConfig, resolveBaseUrl, resolveWorkspace } from './workspace';
 
 loadRootEnv();
@@ -18,6 +20,12 @@ const workspace = resolveWorkspace();
 // Konfigurasi situs per workspace (Settings studio); hanya data, tidak pernah dieksekusi.
 const site = toDocusaurusOverrides(loadSiteConfig(workspace.root));
 const workspaceStatic = path.join(workspace.root, 'static');
+// Pelacak kunjungan (D-057): aktif bila ID workspace dan URL penerima diketahui.
+const analytics = resolveAnalytics({
+  siteDir: path.dirname(fileURLToPath(import.meta.url)),
+  workspaceRoot: workspace.root,
+  docsDir: workspace.docs,
+});
 // Docusaurus Faster (rspack + swc) aktif kecuali DOCUSAURUS_FASTER=false (D-025).
 // Cache persisten rspack (eksperimental) dimatikan: cache yang basi membuat build gagal
 // dengan "require.resolveWeak is not a function" (D-038).
@@ -64,6 +72,7 @@ const config: Config = {
   url: site.url ?? process.env.READER_URL ?? 'http://localhost:3001',
   baseUrl: resolveBaseUrl(),
   favicon: 'img/favicon.svg',
+  customFields: { ...analytics },
   // Konten berasal dari pengguna: tautan rusak dilaporkan, tidak menggagalkan build.
   // Pemeriksaan tautan menyeluruh ada di panel Problems studio (Fase 5).
   onBrokenLinks: 'warn',

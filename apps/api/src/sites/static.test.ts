@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSitesApp, listSites, siteBuiltAt } from './static.ts';
 
@@ -148,5 +149,25 @@ describe('listSites', () => {
     expect(sites.map((site) => site.id).sort()).toEqual([WS, 'other'].sort());
     expect(sites.find((site) => site.id === WS)?.title).toBe('Docs & <Contoh>');
     expect(sites.find((site) => site.id === 'other')?.title).toBe('other');
+  });
+});
+
+describe('penerima kunjungan di listener situs', () => {
+  it('meneruskan POST /__ka/hit ke aplikasi hits, satu origin dengan situs', async () => {
+    const seen: string[] = [];
+    const hits = new Hono().post('/__ka/hit', (c) => {
+      seen.push(c.req.header('origin') ?? '');
+      return c.body(null, 204);
+    });
+    const withHits = createSitesApp(root, { hits });
+    const res = await withHits.request('http://sites.test/__ka/hit', {
+      method: 'POST',
+      headers: { Origin: 'http://sites.test' },
+      body: '{}',
+    });
+    expect(res.status).toBe(204);
+    expect(seen).toEqual(['http://sites.test']);
+    // Tanpa opsi hits, endpoint tidak ada.
+    expect((await app.request('http://sites.test/__ka/hit', { method: 'POST' })).status).toBe(404);
   });
 });

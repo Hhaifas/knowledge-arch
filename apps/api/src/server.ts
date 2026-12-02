@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { createAiProvider } from './ai/assist.ts';
+import { hitRoutes, pageViewRecorder } from './analytics/collector.ts';
 import { createApp } from './app.ts';
 import { createAuth } from './auth/auth.ts';
 import { createDocusaurusRunner, guardApproved } from './build/docusaurus-runner.ts';
@@ -142,7 +143,13 @@ async function main(): Promise<void> {
     env.SITES_PORT > 0
       ? serve(
           {
-            fetch: createSitesApp(path.join(env.DATA_DIR, 'sites')).fetch,
+            fetch: createSitesApp(path.join(env.DATA_DIR, 'sites'), {
+              hits: hitRoutes({
+                record: pageViewRecorder(db),
+                allowedOrigins: env.READER_DEV_ORIGIN ? [env.READER_DEV_ORIGIN] : [],
+                trustProxy: env.TRUST_PROXY,
+              }),
+            }).fetch,
             port: env.SITES_PORT,
             hostname: env.API_HOST,
           },

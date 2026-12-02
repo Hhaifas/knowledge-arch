@@ -155,6 +155,26 @@ export const auditLog = pgTable(
   (t) => [index('audit_log_workspace_created_idx').on(t.workspaceId, t.createdAt)],
 );
 
+/**
+ * Kunjungan halaman situs reader (D-057). Tanpa IP: `visitor` = hash dengan salt harian yang
+ * hanya ada di memori, sehingga tidak bisa ditautkan antarhari. Tanpa foreign key, sama seperti
+ * audit_log; baris lama dipangkas oleh job retensi.
+ */
+export const pageView = pgTable(
+  'page_view',
+  {
+    id: uuid('id').primaryKey().$defaultFn(randomUUID),
+    workspaceId: uuid('workspace_id').notNull(),
+    path: text('path').notNull(),
+    /** File sumber di workspace (`docs/...`), bila diketahui. */
+    source: text('source'),
+    referrerHost: text('referrer_host'),
+    visitor: text('visitor').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('page_view_workspace_created_idx').on(t.workspaceId, t.createdAt)],
+);
+
 /** Jangkar komentar inline: kutipan teks + konteks (gaya W3C TextQuoteSelector) + baris. */
 export interface CommentAnchor {
   quote: string;

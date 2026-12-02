@@ -3,6 +3,7 @@ import { Scalar } from '@scalar/hono-api-reference';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
+import { hitRoutes, pageViewRecorder } from './analytics/collector.ts';
 import { authMethods } from './auth/auth.ts';
 import type { AppEnv, Services } from './context.ts';
 import { handleError, httpError } from './http/errors.ts';
@@ -54,6 +55,17 @@ export function createApp(
 
   app.get('/health', (c) =>
     c.json({ status: 'ok', service: 'knowledge-arch-api', time: new Date().toISOString() }),
+  );
+
+  // Penerima kunjungan reader (D-057): publik, tanpa cookie, hanya menulis. Juga dipasang di
+  // listener situs (server.ts); di sini untuk nginx Compose yang mem-proxy `/__ka/hit`.
+  app.route(
+    '/',
+    hitRoutes({
+      record: pageViewRecorder(services.db),
+      allowedOrigins: env.READER_DEV_ORIGIN ? [env.READER_DEV_ORIGIN] : [],
+      trustProxy: env.TRUST_PROXY || env.ANALYTICS_TRUST_PROXY,
+    }),
   );
 
   // Endpoint login/daftar dibatasi lebih ketat per IP (cegah brute force).

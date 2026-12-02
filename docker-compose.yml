@@ -35,6 +35,8 @@ services:
       BUILD_APPROVED_WORKSPACES: ${BUILD_APPROVED_WORKSPACES:-}
       # Situs disajikan service sites (nginx), bukan listener situs API (D-054).
       SITES_PORT: '0'
+      # nginx situs mem-proxy /__ka/hit (D-057): IP pengunjung dari X-Forwarded-For.
+      ANALYTICS_TRUST_PROXY: 'true'
       AI_ASSIST: ${AI_ASSIST:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     # ka-sites read-only: status build membaca waktu situs terakhir (siteBuiltAt).
@@ -95,6 +97,10 @@ services:
       - ka-sites:/usr/share/nginx/html:ro
       - ./deploy/nginx-sites.conf:/etc/nginx/conf.d/default.conf:ro
     ports: ['8080:80']
+    # Hanya untuk meneruskan /__ka/hit ke API.
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [backend]
 
 networks:
   backend: {}

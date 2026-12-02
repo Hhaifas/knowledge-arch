@@ -103,6 +103,9 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
           KA_ISOLATED_BUILD: '1',
           WORKSPACE_PATH: worktree,
           READER_BASE_URL: siteBaseUrl(options.baseUrl, workspaceId),
+          // Kunjungan dikirim ke origin situs sendiri (listener situs atau proxy nginx, D-057).
+          KA_SITE_ID: workspaceId,
+          KA_ANALYTICS_URL: '/__ka/hit',
           DOCUSAURUS_GENERATED_FILES_DIR_NAME: path.join(workDir, 'generated'),
           DOCUSAURUS_FASTER: options.faster ? 'true' : 'false',
           DOCUSAURUS_SSG_WORKER_THREAD_COUNT: String(options.ssgWorkers),
