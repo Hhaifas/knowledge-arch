@@ -38,6 +38,14 @@ export class ConflictError extends Error {
   }
 }
 
+/** Unggahan ditolak seluruhnya: path tujuan ini sudah ada (tidak pernah ditimpa). */
+export class FilesExistError extends Error {
+  constructor(readonly paths: string[]) {
+    super(`File sudah ada: ${paths.join(', ')}`);
+    this.name = 'FilesExistError';
+  }
+}
+
 /** Publish gagal: branch dan main mengubah bagian yang sama dari file-file ini. */
 export class MergeConflictError extends Error {
   constructor(readonly paths: string[]) {

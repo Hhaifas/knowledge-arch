@@ -4,7 +4,7 @@ import { mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { KeyedMutex } from '../lib/keyed-mutex.ts';
 import { normalizeWorkspacePath } from '../lib/path-safety.ts';
-import { ConflictError, MergeConflictError, StorageError } from './errors.ts';
+import { ConflictError, FilesExistError, MergeConflictError, StorageError } from './errors.ts';
 import { ZERO_OID, assertBranchName } from './refs.ts';
 import {
   WorkspaceRepo,
@@ -421,6 +421,59 @@ export class WorkspaceStorage {
         author: input.author,
       });
       return { ...result, path: target, sha: result.blobs.get(target) ?? null };
+    });
+  }
+
+  /**
+   * Unggah beberapa file baru ke `dir` (`''` = root) dalam satu commit. Isi disimpan apa
+   * adanya. Bila ada path tujuan yang sudah dipakai → FilesExistError berisi semuanya dan
+   * tidak ada yang ditulis (tidak pernah menimpa).
+   */
+  async addFiles(
+    workspaceId: string,
+    input: {
+      branch: string;
+      dir: string;
+      files: { name: string; content: Buffer }[];
+      message: string;
+      author: Author;
+    },
+  ): Promise<CommitResult & { files: { path: string; sha: string | null }[] }> {
+    const dir = input.dir === '' ? '' : normalizeWorkspacePath(input.dir);
+    const planned = input.files.map(({ name, content }) => {
+      const joined = dir ? `${dir}/${name}` : name;
+      // Nama harus satu segmen: tanpa '/' dan tidak berubah oleh normalisasi.
+      if (name.includes('/') || normalizeWorkspacePath(joined) !== joined) {
+        throw new StorageError('path_conflict', `Nama file tidak valid: ${name}`);
+      }
+      return { path: joined, content };
+    });
+    const targets = planned.map((f) => f.path);
+    const dupes = targets.filter((t, i) => targets.indexOf(t) !== i);
+    if (dupes.length > 0) {
+      throw new StorageError('path_conflict', `Nama file ganda: ${[...new Set(dupes)].join(', ')}`);
+    }
+    return this.#mutate(workspaceId, input.branch, async (repo, head) => {
+      const parents = dir ? [...ancestors(`${dir}/x`), dir] : [];
+      const entries = await repo.entriesAt(head.commit, [...parents, ...targets]);
+      if (dir) assertNoFileAncestor(entries, `${dir}/x`);
+      if (entries.get(dir)?.type === 'blob') {
+        throw new StorageError('path_conflict', `${dir} adalah file, bukan folder`);
+      }
+      const existing = targets.filter((t) => entries.has(t));
+      if (existing.length > 0) throw new FilesExistError(existing);
+
+      const result = await repo.commit({
+        branch: input.branch,
+        parent: head,
+        changes: planned.map((f) => ({ type: 'put', path: f.path, content: f.content })),
+        message: input.message,
+        author: input.author,
+      });
+      return {
+        ...result,
+        files: targets.map((p) => ({ path: p, sha: result.blobs.get(p) ?? null })),
+      };
     });
   }
 

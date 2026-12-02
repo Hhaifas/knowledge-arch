@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { ConflictError, MergeConflictError, StorageError } from '../git/errors.ts';
+import { ConflictError, FilesExistError, MergeConflictError, StorageError } from '../git/errors.ts';
 import { UnsafePathError } from '../lib/path-safety.ts';
 
 const storageStatus: Record<StorageError['code'], ContentfulStatusCode> = {
@@ -50,6 +50,9 @@ export function handleError(err: Error, c: Context): Response {
   }
   if (err instanceof MergeConflictError) {
     return c.json({ error: 'merge_conflict', paths: err.paths }, 409);
+  }
+  if (err instanceof FilesExistError) {
+    return c.json({ error: 'files_exist', paths: err.paths }, 409);
   }
   if (err instanceof StorageError) {
     return c.json({ error: err.code, message: err.message }, storageStatus[err.code]);

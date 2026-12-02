@@ -27,6 +27,7 @@ import type { Cloner } from './workspaces/import.ts';
 const MINUTE = 60_000;
 const ASSET_UPLOAD = /^\/workspaces\/[^/]+\/assets\/?$/;
 const IMPORT_UPLOAD = /^\/workspaces\/import\/?$/;
+const FILES_UPLOAD = /^\/workspaces\/[^/]+\/files:upload\/?$/;
 
 export function createApp(
   services: Services,
@@ -78,7 +79,9 @@ export function createApp(
   const importLimit = bodyLimit({ maxSize: env.IMPORT_MAX_BYTES + 64 * 1024, onError: tooLarge });
   app.use('/workspaces/*', (c, next) => {
     if (ASSET_UPLOAD.test(c.req.path)) return assetLimit(c, next);
-    if (IMPORT_UPLOAD.test(c.req.path)) return importLimit(c, next);
+    if (IMPORT_UPLOAD.test(c.req.path) || FILES_UPLOAD.test(c.req.path)) {
+      return importLimit(c, next);
+    }
     return jsonLimit(c, next);
   });
   app.use('/workspaces', sessionMiddleware(services));

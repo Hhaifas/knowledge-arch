@@ -31,12 +31,15 @@ import {
   Pencil,
   RefreshCw,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type ChangeEvent,
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
@@ -54,6 +57,7 @@ import {
 } from '@/lib/paths';
 import { TEMPLATE_IDS, templateContent, type TemplateId } from '@/lib/templates';
 import { ancestorDirs, buildTree, type TreeNode } from '@/lib/tree';
+import { UPLOAD_ACCEPT, UPLOAD_MAX_FILES, hasExternalFiles, partitionUploads } from '@/lib/upload';
 
 interface Props {
   workspaceId: string;
@@ -104,6 +108,8 @@ export function Explorer({
   const [nameDialog, setNameDialog] = useState<NameDialog | null>(null);
   const [toDelete, setToDelete] = useState<TreeNode | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const uploadDir = useRef('docs');
 
   // Buka folder leluhur dari file yang dipilih.
   useEffect(() => {
@@ -200,6 +206,58 @@ export function Explorer({
     },
   });
 
+  // `File` di file ini adalah ikon lucide; tipe DOM-nya lewat globalThis.
+  const upload = useMutation({
+    mutationFn: ({ dir, files }: { dir: string; files: globalThis.File[] }) =>
+      api.uploadFiles(workspaceId, { files, dir, branch }),
+    onSuccess: async (result, { dir }) => {
+      await refresh();
+      if (dir) setExpanded((prev) => new Set([...prev, ...ancestorDirs(`${dir}/x`)]));
+      toast.success(t('explorer.uploaded', { count: result.files.length }));
+      const doc = result.files.find((f) => isDocument(f.path));
+      if (doc) onSelect(doc.path);
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError)) return onError(error);
+      const file = String(error.body.file ?? '');
+      if (error.body.error === 'files_exist') {
+        const paths = Array.isArray(error.body.paths) ? error.body.paths.join(', ') : '';
+        toast.error(t('explorer.uploadExists', { paths }));
+      } else if (error.status === 415) {
+        toast.error(t('explorer.uploadUnsupported', { name: file }));
+      } else if (error.status === 413) {
+        toast.error(t('explorer.uploadTooLarge', { name: file }));
+      } else {
+        onError(error);
+      }
+    },
+  });
+
+  const startUpload = (dir: string, list: Iterable<globalThis.File>) => {
+    if (!canWrite || upload.isPending) return;
+    const { accepted, rejected } = partitionUploads(list);
+    if (rejected.length > 0) {
+      toast.warning(t('explorer.uploadSkipped', { names: rejected.map((f) => f.name).join(', ') }));
+    }
+    if (accepted.length === 0) return;
+    if (accepted.length > UPLOAD_MAX_FILES) {
+      toast.error(t('explorer.uploadTooMany', { max: UPLOAD_MAX_FILES }));
+      return;
+    }
+    upload.mutate({ dir, files: accepted });
+  };
+
+  const pickFiles = (dir: string) => {
+    uploadDir.current = dir;
+    fileInput.current?.click();
+  };
+
+  const onFilesPicked = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.target.files ?? [])];
+    e.target.value = ''; // pilih file yang sama lagi tetap memicu change
+    startUpload(uploadDir.current, files);
+  };
+
   const toggle = (path: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -229,9 +287,11 @@ export function Explorer({
     canWrite
       ? {
           onDragOver: (e: DragEvent) => {
-            if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+            const external = hasExternalFiles(e.dataTransfer.types);
+            if (!external && !e.dataTransfer.types.includes(DRAG_TYPE)) return;
             e.preventDefault();
             e.stopPropagation();
+            e.dataTransfer.dropEffect = external ? 'copy' : 'move';
             setDropTarget(dir);
           },
           onDragLeave: () => setDropTarget((d) => (d === dir ? null : d)),
@@ -241,6 +301,7 @@ export function Explorer({
             setDropTarget(null);
             const from = e.dataTransfer.getData(DRAG_TYPE);
             if (from) moveInto(from, dir);
+            else if (e.dataTransfer.files.length > 0) startUpload(dir, e.dataTransfer.files);
           },
         }
       : {};
@@ -270,6 +331,10 @@ export function Explorer({
         >
           <FolderPlus />
           {t('explorer.newFolder')}
+        </ContextMenuItem>
+        <ContextMenuItem disabled={!canWrite || upload.isPending} onSelect={() => pickFiles(dir)}>
+          <Upload />
+          {t('explorer.uploadHere')}
         </ContextMenuItem>
         {node ? (
           <>
@@ -387,6 +452,25 @@ export function Explorer({
           >
             <FolderPlus />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={upload.isPending ? t('explorer.uploading') : t('explorer.upload')}
+            title={t('explorer.upload')}
+            disabled={!canWrite || upload.isPending}
+            onClick={() => pickFiles('docs')}
+          >
+            <Upload className={cn(upload.isPending && 'animate-pulse')} />
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            accept={UPLOAD_ACCEPT}
+            data-testid="explorer-upload-input"
+            onChange={onFilesPicked}
+          />
           <Button
             variant="ghost"
             size="icon"

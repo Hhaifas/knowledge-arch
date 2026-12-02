@@ -165,6 +165,7 @@ Editor visual cenderung menormalisasi markdown saat menyimpan. Itu tidak boleh m
 - `GET /workspaces/:id/tree?ref=<branch>`
 - `GET/PUT/DELETE /workspaces/:id/files/*path?ref=<branch>` (PUT: `message`, `baseSha` untuk deteksi konflik)
 - `POST /workspaces/:id/files:move` dan `:copy`
+- `POST /workspaces/:id/files:upload` (multipart: `.md`/`.mdx`/gambar, satu commit, D-056)
 - `POST /workspaces/:id/assets` (multipart)
 - `GET /workspaces/:id/history?path=` dan `GET /workspaces/:id/diff?from=&to=`
 - `GET/POST /workspaces/:id/branches`, `POST /workspaces/:id/branches/:name/publish`

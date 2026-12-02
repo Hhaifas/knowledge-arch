@@ -662,3 +662,17 @@ Catatan keputusan teknis (ringkas, gaya ADR). Agent menambah entri baru di bagia
 - Tambahan (2026-11-04): form daftar tanpa kolom nama atas permintaan pengguna. Studio mengirim `name` = bagian depan email (`nameFromEmail`), karena Better Auth dan kolom `user.name` tetap mewajibkannya; nama ini juga menjadi nama penulis commit. Belum ada halaman profil untuk mengubahnya.
 - Tambahan (2026-11-04): daftar dengan email yang sudah terdaftar (USER_ALREADY_EXISTS*) langsung dicoba sebagai masuk dengan kredensial yang sama; bila gagal, form pindah ke mode Masuk dengan pesan ramah. Judul kartu mengikuti mode (Masuk / Buat akun), dan kode error Better Auth umum dipetakan ke `auth.errors.*` (`authErrorKey`). Pengungkapan bahwa email sudah terdaftar memang sudah terjadi di endpoint daftar.
 - Tambahan (2026-11-04): CTA "Mulai menulis" kembali ke `/login` (mode Masuk). Dengan `?mode=signup`, pengguna lama yang mengisi email terdaftar memicu `POST sign-up/email` 422 (tercatat merah di konsol walau fallback masuk berhasil). Pengguna baru memilih "Daftar". Saat start, API (runner lokal) membuang `DATA_DIR/sites/.work` sisa build yang terputus dan mencatatnya di log.
+
+## D-056: Unggah file `.md`/`.mdx`/gambar ke workspace yang sudah ada
+
+- Status: Diterima
+- Tanggal: 2026-12-02
+- Konteks: Studio hanya bisa mengimpor ZIP/GitHub sebagai workspace baru, atau mengunggah satu gambar lewat editor. Tidak ada cara memasukkan file dokumen dari komputer ke workspace yang sudah ada.
+- Keputusan:
+  - Endpoint `POST /workspaces/:id/files:upload` (multipart, field `files` berulang, `dir`, `branch`), izin `file:write`. Semua file masuk dalam **satu commit** lewat `WorkspaceStorage.addFiles`.
+  - Tipe yang diterima: `.md`/`.mdx` (UTF-8 valid, tanpa byte NUL, maks `MAX_FILE_BYTES` = batas PUT) dan gambar png/jpg/gif/webp/avif yang dikenali dari magic bytes (maks `ASSET_MAX_BYTES`). SVG dan tipe lain ditolak (415). Total body dibatasi `IMPORT_MAX_BYTES`, maks 50 file.
+  - Dokumen disimpan byte-identik dengan nama aslinya (nama = slug dokumen; EOL/BOM tidak diubah). Gambar diberi nama aman seperti unggahan aset (`assetFileName`).
+  - Nama bentrok (atas pilihan pengguna): seluruh unggahan ditolak dengan 409 `files_exist` berisi `paths`. File yang ada tidak pernah ditimpa dan tidak ada penggantian nama otomatis.
+  - Studio: tombol Unggah di toolbar Explorer (ke `docs`), item context menu "Unggah ke sini", dan drag & drop file dari komputer ke folder. Klien hanya memfilter ekstensi dan jumlah; API memeriksa ulang semuanya. Audit `file.upload` (kolom teks, tanpa perubahan skema).
+- Alasan: Satu commit membuat unggahan mudah ditinjau dan di-revert. Menolak bentrok lebih aman daripada menimpa atau membuat dokumen ganda.
+- Konsekuensi: Belum ada unggahan folder (struktur subfolder) dan belum ada opsi menimpa. Untuk banyak folder, impor ZIP tetap jalurnya. Dokumen tidak dilint saat diunggah; masalah MDX terlihat di panel Problems seperti file lain.

@@ -196,3 +196,25 @@ test('(5) komentar inline dengan mention, tanpa mengubah isi file', async ({ pag
   await expect(page.getByTestId('comment-thread')).toHaveCount(0);
   await expect(page.locator('.cm-comment-anchor')).toHaveCount(0);
 });
+
+test('(6) unggah file .md dari komputer lewat Explorer', async ({ page, request }) => {
+  const stem = `unggah-${Date.now()}`;
+  const name = `${stem}.md`;
+  const content = `# Diunggah ${Date.now()}\r\n\r\nIsi dari komputer.\r\n`;
+
+  await login(page);
+  await page.getByRole('link', { name: /Contoh/ }).click();
+  await expect(page.getByRole('tree')).toBeVisible({ timeout: PAGE_COMPILE_TIMEOUT });
+
+  await page.getByTestId('explorer-upload-input').setInputFiles({
+    name,
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(content),
+  });
+
+  // File muncul di pohon dan langsung terbuka di editor.
+  await expect(page.locator(`[data-path="docs/${name}"]`)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`path=docs%2F${stem}\\.md`));
+  // Isi tersimpan byte-identik (CRLF tidak diubah).
+  expect(await readFileFromApi(request, `docs/${name}`)).toBe(content);
+});

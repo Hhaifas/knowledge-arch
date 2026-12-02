@@ -11,6 +11,7 @@ export type AuditAction =
   | 'file.copy'
   | 'file.restore'
   | 'asset.upload'
+  | 'file.upload'
   | 'branch.create'
   | 'branch.delete'
   | 'branch.publish'

@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { UnsafePathError } from '../lib/path-safety.ts';
-import { ConflictError, StorageError } from './errors.ts';
+import { ConflictError, FilesExistError, StorageError } from './errors.ts';
 import { gitAt } from './repo.ts';
 import { WorkspaceStorage } from './storage.ts';
 
@@ -405,5 +405,66 @@ describe('hapus folder', () => {
         author: alice,
       }),
     ).rejects.toBeInstanceOf(ConflictError);
+  });
+});
+
+describe('addFiles', () => {
+  const satu = { name: 'satu.md', content: Buffer.from('# Satu\r\n') };
+  const files = [satu, { name: 'dua.mdx', content: Buffer.from('# Dua\n') }];
+  const upload = (dir: string, list = files, branch = 'main') =>
+    storage.addFiles(ws, { branch, dir, files: list, message: 'docs: unggah', author: alice });
+
+  it('menulis semua file dalam satu commit, isi byte-identik', async () => {
+    const before = await storage.headCommit(ws, 'main');
+    const result = await upload('docs/baru');
+    expect(result.files.map((f) => f.path)).toEqual(['docs/baru/satu.md', 'docs/baru/dua.mdx']);
+    const parents = (await git().raw(['rev-list', '--parents', '-n', '1', result.commit])).trim();
+    expect(parents).toBe(`${result.commit} ${before}`);
+    const read = await storage.readFile(ws, 'main', 'docs/baru/satu.md');
+    expect(read.content.toString()).toBe('# Satu\r\n');
+    expect(read.sha).toBe(result.files[0]?.sha);
+    const { worktree } = storage.paths(ws);
+    expect(existsSync(path.join(worktree, 'docs', 'baru', 'dua.mdx'))).toBe(true);
+  });
+
+  it('dir kosong = root workspace', async () => {
+    const result = await upload('', [{ name: 'README.md', content: Buffer.from('x') }]);
+    expect(result.files[0]?.path).toBe('README.md');
+  });
+
+  it('menolak seluruh unggahan bila ada yang sudah ada, tanpa menulis apa pun', async () => {
+    const before = await storage.headCommit(ws, 'main');
+    const list = [
+      { name: 'baru.md', content: Buffer.from('x') },
+      { name: 'intro.md', content: Buffer.from('timpa?') },
+    ];
+    const error = await upload('docs', list).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FilesExistError);
+    expect((error as FilesExistError).paths).toEqual(['docs/intro.md']);
+    expect(await storage.headCommit(ws, 'main')).toBe(before);
+    expect((await storage.readFile(ws, 'main', 'docs/intro.md')).content.toString()).toBe(
+      '# Halo\n',
+    );
+  });
+
+  it('menolak path tidak aman, nama ganda, dan tujuan yang berupa file', async () => {
+    await expect(upload('../luar')).rejects.toBeInstanceOf(UnsafePathError);
+    await expect(
+      upload('docs', [{ name: '../x.md', content: Buffer.from('x') }]),
+    ).rejects.toMatchObject({ code: 'path_conflict' });
+    await expect(upload('docs', [satu, satu])).rejects.toMatchObject({
+      code: 'path_conflict',
+    });
+    await expect(upload('docs/intro.md')).rejects.toMatchObject({ code: 'path_conflict' });
+  });
+
+  it('unggah ke branch lain tidak menyentuh main', async () => {
+    await storage.createBranch(ws, { name: 'draf', from: 'main' });
+    const main = await storage.headCommit(ws, 'main');
+    await upload('docs', files, 'draf');
+    expect(await storage.headCommit(ws, 'main')).toBe(main);
+    expect((await storage.readFile(ws, 'draf', 'docs/satu.md')).content.toString()).toBe(
+      '# Satu\r\n',
+    );
   });
 });

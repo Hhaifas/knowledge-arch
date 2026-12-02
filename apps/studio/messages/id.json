@@ -104,7 +104,16 @@
       "slash": "Nama tidak boleh berisi / atau \\",
       "dots": "Nama tidak valid"
     },
-    "changedOnServer": "{path} sudah berubah di server. Daftar file dimuat ulang."
+    "changedOnServer": "{path} sudah berubah di server. Daftar file dimuat ulang.",
+    "upload": "Unggah file",
+    "uploadHere": "Unggah ke sini",
+    "uploading": "Mengunggah...",
+    "uploaded": "{count, plural, one {# file diunggah} other {# file diunggah}}",
+    "uploadExists": "Unggahan dibatalkan, file sudah ada: {paths}",
+    "uploadUnsupported": "{name} tidak didukung. Hanya .md, .mdx (UTF-8), dan gambar png/jpg/gif/webp/avif.",
+    "uploadTooLarge": "{name} terlalu besar.",
+    "uploadTooMany": "Maksimal {max} file per unggahan.",
+    "uploadSkipped": "Dilewati (tipe tidak didukung): {names}"
   },
   "editor": {
     "noFile": "Pilih file untuk mulai menulis",

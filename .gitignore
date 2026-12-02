@@ -4,6 +4,7 @@ node_modules/
 # data workspace & situs hasil build (D-002, D-006)
 data/
 
+
 # env
 .env
 .env.*
@@ -36,3 +37,5 @@ Thumbs.db
 documents/
 # data e2e (dibuat ulang setiap pnpm test:e2e)
 e2e/.data/
+
+CLAUDE.md

@@ -134,6 +134,11 @@ export interface Asset {
   contentType: string;
 }
 
+export interface UploadResult {
+  commit: string;
+  files: Omit<Asset, 'commit'>[];
+}
+
 export interface Member {
   userId: string;
   name: string;
@@ -301,6 +306,20 @@ export const api = {
     const data: unknown = await res.json().catch(() => null);
     if (!res.ok) throw new ApiError(res.status, (data ?? {}) as ApiError['body']);
     return data as Asset;
+  },
+  uploadFiles: async (id: string, input: { files: File[]; dir: string; branch: string }) => {
+    const form = new FormData();
+    for (const file of input.files) form.append('files', file, file.name);
+    form.set('dir', input.dir);
+    form.set('branch', input.branch);
+    const res = await fetch(`/api${ws(id, '/files:upload')}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: form,
+    });
+    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(res.status, (data ?? {}) as ApiError['body']);
+    return data as UploadResult;
   },
   members: (id: string) => request<{ members: Member[] }>('GET', ws(id, '/members')),
   addMember: (id: string, input: { email: string; role: Role }) =>

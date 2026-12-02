@@ -289,3 +289,38 @@ export const AssetSchema = z
     contentType: z.string(),
   })
   .openapi('Asset');
+
+export const UPLOAD_MAX_FILES = 50;
+
+export const UploadFilesForm = z
+  .object({
+    /** Satu field `files` diterima sebagai satu File; field berulang menjadi array. */
+    files: z
+      .preprocess(
+        (v) => (Array.isArray(v) ? v : v === undefined ? [] : [v]),
+        z.array(z.instanceof(File)).min(1).max(UPLOAD_MAX_FILES),
+      )
+      .openapi({
+        type: 'array',
+        items: { type: 'string', format: 'binary' },
+        description: `Dokumen .md/.mdx atau gambar (png, jpg, gif, webp, avif); maks ${UPLOAD_MAX_FILES}`,
+      }),
+    /** Folder tujuan, mis. `docs/panduan`; kosong = root workspace. */
+    dir: z.string().max(1024).default(''),
+    branch: BranchSchema,
+  })
+  .openapi('UploadFiles');
+
+export const UploadResultSchema = z
+  .object({
+    commit: z.string(),
+    files: z.array(
+      z.object({
+        path: z.string(),
+        sha: z.string().nullable(),
+        size: z.number(),
+        contentType: z.string(),
+      }),
+    ),
+  })
+  .openapi('UploadResult');

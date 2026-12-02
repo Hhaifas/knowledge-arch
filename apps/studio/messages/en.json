@@ -104,7 +104,16 @@
       "slash": "Name cannot contain / or \\",
       "dots": "Invalid name"
     },
-    "changedOnServer": "{path} changed on the server. File list reloaded."
+    "changedOnServer": "{path} changed on the server. File list reloaded.",
+    "upload": "Upload files",
+    "uploadHere": "Upload here",
+    "uploading": "Uploading...",
+    "uploaded": "{count, plural, one {# file uploaded} other {# files uploaded}}",
+    "uploadExists": "Upload cancelled, files already exist: {paths}",
+    "uploadUnsupported": "{name} is not supported. Only .md, .mdx (UTF-8), and png/jpg/gif/webp/avif images.",
+    "uploadTooLarge": "{name} is too large.",
+    "uploadTooMany": "At most {max} files per upload.",
+    "uploadSkipped": "Skipped (unsupported type): {names}"
   },
   "editor": {
     "noFile": "Pick a file to start writing",
