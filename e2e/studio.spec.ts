@@ -218,3 +218,28 @@ test('(6) unggah file .md dari komputer lewat Explorer', async ({ page, request 
   // Isi tersimpan byte-identik (CRLF tidak diubah).
   expect(await readFileFromApi(request, `docs/${name}`)).toBe(content);
 });
+
+test('(7) dashboard analitik dengan panel Reader di halaman yang sama', async ({ page }) => {
+  await login(page);
+  await page.getByRole('link', { name: /Contoh/ }).click();
+  await expect(page.getByRole('tree')).toBeVisible({ timeout: PAGE_COMPILE_TIMEOUT });
+
+  await page.getByTestId('open-analytics').click();
+  await expect(page).toHaveURL(new RegExp(`/w/${E2E_WORKSPACE_ID}/analytics`));
+  await expect(page.getByRole('heading', { name: 'Analitik' })).toBeVisible({
+    timeout: PAGE_COMPILE_TIMEOUT,
+  });
+  await expect(page.getByText('Kunjungan Reader')).toBeVisible();
+  await expect(page.getByText('Aktivitas Studio')).toBeVisible();
+  await expect(page.getByText('Kesehatan konten')).toBeVisible();
+
+  // Rentang waktu bisa diganti tanpa meninggalkan halaman.
+  await page.getByRole('radio', { name: '7 hari' }).click();
+  await expect(page.getByRole('radio', { name: '7 hari' })).toHaveAttribute('aria-checked', 'true');
+
+  // Panel Reader: iframe situs, atau petunjuk build bila situs belum dibangun.
+  const panel = page.getByRole('complementary', { name: 'Panel Reader' });
+  await expect(
+    panel.getByTestId('reader-frame').or(panel.getByText(/belum dibangun/)),
+  ).toBeVisible();
+});

@@ -31,6 +31,9 @@ function stripNumberPrefix(segment: string): string {
 /** Situs hasil build workspace di listener situs API (D-054); `{id}` = ID workspace. */
 export const DEFAULT_READER_URL = 'http://localhost:3003/sites/{id}';
 
+/** Template URL situs reader yang tertanam saat build studio (`NEXT_PUBLIC_READER_URL`). */
+export const READER_URL = process.env.NEXT_PUBLIC_READER_URL || DEFAULT_READER_URL;
+
 /**
  * URL halaman di situs hasil build milik workspace: template `NEXT_PUBLIC_READER_URL`
  * (boleh memuat `{id}`, garis miring di akhir diabaikan) + path halaman reader.

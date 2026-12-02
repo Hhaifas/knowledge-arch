@@ -671,5 +671,89 @@
       }
     },
     "footer": "Sumber kebenaran: repo Git Anda."
+  },
+  "analytics": {
+    "title": "Analitik",
+    "back": "Kembali ke workspace",
+    "range": "Rentang waktu",
+    "days": "{count} hari",
+    "day": "Tanggal",
+    "loading": "Memuat…",
+    "error": "Data gagal dimuat. Coba muat ulang halaman.",
+    "showTable": "Tampilkan sebagai tabel",
+    "unknownUser": "Pengguna terhapus",
+    "editFile": "Edit {path} di Studio",
+    "kpi": {
+      "views": "Kunjungan",
+      "visitors": "Pengunjung",
+      "visitorsHint": "unik per hari, dijumlahkan",
+      "changes": "Perubahan di Studio",
+      "documents": "Dokumen",
+      "problems": "Masalah konten",
+      "problemsHint": "{errors} error, {warnings} peringatan"
+    },
+    "visits": {
+      "title": "Kunjungan Reader",
+      "description": "Halaman dokumen yang dibuka di situs Reader, per hari (UTC). Panel Reader di Studio tidak dihitung.",
+      "empty": "Belum ada kunjungan di rentang ini. Publish workspace, lalu buka situs Reader di tab biasa."
+    },
+    "pages": {
+      "title": "Halaman terpopuler",
+      "description": "Klik untuk membuka di panel Reader.",
+      "empty": "Belum ada data halaman.",
+      "openInReader": "Buka di panel Reader"
+    },
+    "referrers": {
+      "title": "Sumber rujukan",
+      "description": "Situs luar yang mengarahkan pembaca.",
+      "empty": "Belum ada rujukan dari situs luar."
+    },
+    "activity": {
+      "title": "Aktivitas Studio",
+      "description": "Dari audit log: simpan dan ubah file, unggahan, publish, dan build.",
+      "empty": "Belum ada aktivitas di rentang ini.",
+      "kind": {
+        "edits": "Edit file",
+        "uploads": "Unggahan",
+        "publishes": "Publish",
+        "builds": "Build"
+      }
+    },
+    "contributors": {
+      "title": "Kontributor teratas"
+    },
+    "recent": {
+      "title": "Aktivitas terbaru"
+    },
+    "content": {
+      "title": "Kesehatan konten",
+      "description": "Branch main, dari versi tersimpan.",
+      "loading": "Memeriksa dokumen… (bisa lama pada workspace besar)",
+      "kind": {
+        "md": "Markdown (.md)",
+        "mdx": "MDX (.mdx)",
+        "images": "Gambar",
+        "other": "File lain"
+      },
+      "problems": "Masalah per jenis",
+      "noProblems": "Tidak ada masalah.",
+      "stale": "Tidak diubah lebih dari {days} hari",
+      "noStale": "Semua dokumen masih baru."
+    },
+    "reader": {
+      "title": "Panel Reader",
+      "toggle": "Tampilkan/sembunyikan panel Reader",
+      "home": "Beranda situs",
+      "reload": "Muat ulang",
+      "newTab": "Buka di tab baru",
+      "edit": "Edit di Studio",
+      "untracked": "Situs Reader",
+      "views": "{count, plural, =0 {Belum ada kunjungan} one {# kunjungan di rentang ini} other {# kunjungan di rentang ini}}",
+      "viewsUnknown": "Di luar 10 halaman terpopuler",
+      "otherSite": "Panel menampilkan situs workspace lain (dev reader hanya melayani WORKSPACE_PATH).",
+      "notBuilt": "Situs Reader belum dibangun. Tekan Publish atau Build reader di workspace, lalu kembali ke sini.",
+      "invalidUrl": "NEXT_PUBLIC_READER_URL tidak valid, panel Reader tidak bisa dibuka.",
+      "openWorkspace": "Buka workspace"
+    }
   }
 }

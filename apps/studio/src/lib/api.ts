@@ -134,6 +134,32 @@ export interface Asset {
   contentType: string;
 }
 
+export type AnalyticsDays = 7 | 30 | 90;
+
+export interface ReaderStats {
+  days: number;
+  totals: { views: number; visitors: number };
+  daily: { day: string; views: number; visitors: number }[];
+  topPages: { path: string; source: string | null; views: number }[];
+  referrers: { host: string; views: number }[];
+}
+
+export interface ActivityStats {
+  days: number;
+  daily: { day: string; edits: number; uploads: number; publishes: number; builds: number }[];
+  byUser: { userId: string; name: string | null; count: number }[];
+  recent: { action: string; target: string | null; userName: string | null; createdAt: string }[];
+}
+
+export interface ContentStats {
+  commit: string;
+  documents: number;
+  byKind: { md: number; mdx: number; images: number; other: number };
+  staleDays: number;
+  stale: { path: string; updatedAt: string }[];
+  problems: { total: number; errors: number; warnings: number; byCode: Record<string, number> };
+}
+
 export interface UploadResult {
   commit: string;
   files: Omit<Asset, 'commit'>[];
@@ -321,6 +347,11 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, (data ?? {}) as ApiError['body']);
     return data as UploadResult;
   },
+  analyticsReader: (id: string, days: AnalyticsDays) =>
+    request<ReaderStats>('GET', ws(id, `/analytics/reader${q({ days })}`)),
+  analyticsActivity: (id: string, days: AnalyticsDays) =>
+    request<ActivityStats>('GET', ws(id, `/analytics/activity${q({ days })}`)),
+  analyticsContent: (id: string) => request<ContentStats>('GET', ws(id, '/analytics/content')),
   members: (id: string) => request<{ members: Member[] }>('GET', ws(id, '/members')),
   addMember: (id: string, input: { email: string; role: Role }) =>
     request<Member>('POST', ws(id, '/members'), input),

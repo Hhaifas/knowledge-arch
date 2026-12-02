@@ -3,6 +3,7 @@
 import { Button, cn } from '@knowledge-arch/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ChartColumn,
   ChevronLeft,
   ExternalLink,
   Hammer,
@@ -24,7 +25,7 @@ import { AppHeader } from '@/components/app-header';
 import { DEFAULT_BRANCH, api, type BuildStatus } from '@/lib/api';
 import { branchFromQuery } from '@/lib/branches';
 import { dirname, isDocument, isSameOrInside } from '@/lib/paths';
-import { DEFAULT_READER_URL, readerPathFor, readerSiteUrl } from '@/lib/reader-url';
+import { READER_URL, readerPathFor, readerSiteUrl } from '@/lib/reader-url';
 import { BranchMenu } from './branch-menu';
 import { BuildStatusBadge } from './build-status';
 import { CommandPalette, type PaletteActions } from './command-palette';
@@ -45,7 +46,6 @@ import { PublishDialog } from './publish-dialog';
 import { SearchDialog } from './search-dialog';
 
 // Situs hasil build workspace, bukan dev server reader (D-054).
-const READER_URL = process.env.NEXT_PUBLIC_READER_URL || DEFAULT_READER_URL;
 
 const SIDE_TABS = ['outline', 'properties', 'history', 'comments', 'problems'] as const;
 type SideTab = (typeof SIDE_TABS)[number];
@@ -389,6 +389,16 @@ export function WorkspaceView({ workspaceId }: { workspaceId: string }) {
             >
               {build.busy ? <Loader2 className="animate-spin" /> : <Hammer />}
               <span className="hidden md:inline">{t('header.build')}</span>
+            </Button>
+            <Button variant="ghost" size="icon" asChild>
+              <Link
+                href={`/w/${workspaceId}/analytics`}
+                aria-label={t('analytics.title')}
+                title={t('analytics.title')}
+                data-testid="open-analytics"
+              >
+                <ChartColumn />
+              </Link>
             </Button>
             <Button variant="ghost" size="icon" asChild>
               <Link

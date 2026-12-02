@@ -671,5 +671,89 @@
       }
     },
     "footer": "Source of truth: your Git repository."
+  },
+  "analytics": {
+    "title": "Analytics",
+    "back": "Back to workspace",
+    "range": "Time range",
+    "days": "{count} days",
+    "day": "Date",
+    "loading": "Loading…",
+    "error": "Could not load data. Try reloading the page.",
+    "showTable": "Show as table",
+    "unknownUser": "Deleted user",
+    "editFile": "Edit {path} in Studio",
+    "kpi": {
+      "views": "Views",
+      "visitors": "Visitors",
+      "visitorsHint": "unique per day, summed",
+      "changes": "Studio changes",
+      "documents": "Documents",
+      "problems": "Content problems",
+      "problemsHint": "{errors} errors, {warnings} warnings"
+    },
+    "visits": {
+      "title": "Reader visits",
+      "description": "Document pages opened on the Reader site, per day (UTC). The Studio Reader panel is not counted.",
+      "empty": "No visits in this range yet. Publish the workspace, then open the Reader site in a normal tab."
+    },
+    "pages": {
+      "title": "Top pages",
+      "description": "Click to open in the Reader panel.",
+      "empty": "No page data yet.",
+      "openInReader": "Open in Reader panel"
+    },
+    "referrers": {
+      "title": "Referrers",
+      "description": "External sites that sent readers.",
+      "empty": "No external referrers yet."
+    },
+    "activity": {
+      "title": "Studio activity",
+      "description": "From the audit log: file saves and changes, uploads, publishes, and builds.",
+      "empty": "No activity in this range yet.",
+      "kind": {
+        "edits": "File edits",
+        "uploads": "Uploads",
+        "publishes": "Publishes",
+        "builds": "Builds"
+      }
+    },
+    "contributors": {
+      "title": "Top contributors"
+    },
+    "recent": {
+      "title": "Recent activity"
+    },
+    "content": {
+      "title": "Content health",
+      "description": "Branch main, saved version.",
+      "loading": "Checking documents… (may take a while on large workspaces)",
+      "kind": {
+        "md": "Markdown (.md)",
+        "mdx": "MDX (.mdx)",
+        "images": "Images",
+        "other": "Other files"
+      },
+      "problems": "Problems by type",
+      "noProblems": "No problems.",
+      "stale": "Unchanged for more than {days} days",
+      "noStale": "All documents are recent."
+    },
+    "reader": {
+      "title": "Reader panel",
+      "toggle": "Show/hide Reader panel",
+      "home": "Site home",
+      "reload": "Reload",
+      "newTab": "Open in new tab",
+      "edit": "Edit in Studio",
+      "untracked": "Reader site",
+      "views": "{count, plural, =0 {No visits yet} one {# visit in this range} other {# visits in this range}}",
+      "viewsUnknown": "Outside the top 10 pages",
+      "otherSite": "The panel shows another workspace's site (the dev reader only serves WORKSPACE_PATH).",
+      "notBuilt": "The Reader site has not been built yet. Press Publish or Build reader in the workspace, then come back.",
+      "invalidUrl": "NEXT_PUBLIC_READER_URL is invalid, so the Reader panel cannot open.",
+      "openWorkspace": "Open workspace"
+    }
   }
 }

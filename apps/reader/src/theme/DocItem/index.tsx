@@ -26,7 +26,8 @@ export default function DocItemWithAnalytics(props: Props): ReactNode {
   const { source, title } = props.content.metadata;
 
   useEffect(() => {
-    if (!siteId || !url) return;
+    // Disematkan (panel Reader studio): tidak dihitung sebagai kunjungan pembaca.
+    if (!siteId || !url || window.parent !== window) return;
     const referrer = firstHit ? document.referrer : '';
     firstHit = false;
     sendHit(url, buildHit({ siteId, pathname, metadataSource: source, docsPrefix, referrer }));
