@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ConflictError, MergeConflictError } from './errors.ts';
-import { parseBlame, parseLog, parseNameStatus } from './repo.ts';
+import { parseBlame, parseLog, parseNameStatus } from './parse.ts';
 import { WorkspaceStorage } from './storage.ts';
 
 const alice = { name: 'Alice', email: 'alice@example.com' };

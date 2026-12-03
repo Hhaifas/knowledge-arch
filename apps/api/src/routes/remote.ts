@@ -5,7 +5,7 @@ import { audit } from '../audit.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { workspaceRemote } from '../db/schema.ts';
 import { isBranchName } from '../git/refs.ts';
-import type { RemoteTarget } from '../git/repo.ts';
+import type { RemoteTarget } from '../git/types.ts';
 import { DEFAULT_BRANCH } from '../git/storage.ts';
 import { httpError } from '../http/errors.ts';
 import {

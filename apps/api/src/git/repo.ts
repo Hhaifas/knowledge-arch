@@ -3,94 +3,25 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { simpleGit, type SimpleGit } from 'simple-git';
+import type { SimpleGit } from 'simple-git';
 import { ConflictError, StorageError } from './errors.ts';
+import { authorEnv, baseEnv, gitAt } from './git-env.ts';
+import { LOG_FORMAT, chunk, parseBlame, parseLog, parseLsTree, parseNameStatus } from './parse.ts';
 import { ZERO_OID, assertBranchName, assertReadableRef, isCommitSha } from './refs.ts';
-
-export interface Author {
-  name: string;
-  email: string;
-}
-
-export interface TreeEntry {
-  path: string;
-  type: 'file' | 'dir';
-  mode: string;
-  sha: string;
-  /** Ukuran byte untuk file; null untuk folder. */
-  size: number | null;
-}
-
-export interface Entry {
-  path: string;
-  type: 'blob' | 'tree' | 'commit';
-  mode: string;
-  sha: string;
-}
-
-export type Change =
-  | { type: 'put'; path: string; content: Buffer | string }
-  | { type: 'putBlob'; path: string; sha: string; mode: string }
-  | { type: 'delete'; path: string };
-
-export interface CommitResult {
-  commit: string;
-  /** false bila perubahan tidak mengubah tree (tidak ada commit baru). */
-  changed: boolean;
-  /** SHA blob per path yang ditulis dalam commit ini. */
-  blobs: Map<string, string>;
-}
-
-export interface Head {
-  commit: string;
-  tree: string;
-}
-
-export interface CommitInfo {
-  commit: string;
-  parents: string[];
-  author: Author;
-  /** Waktu author, ISO 8601. */
-  date: string;
-  /** Baris pertama pesan commit. */
-  subject: string;
-}
-
-export type ChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed' | 'copied' | 'type';
-
-export interface FileChange {
-  status: ChangeStatus;
-  path: string;
-  /** Path lama untuk rename/copy. */
-  oldPath?: string;
-}
-
-export interface HistoryEntry extends CommitInfo {
-  /** Path file pada commit ini (berbeda dari path sekarang bila file pernah di-rename). */
-  path: string | null;
-  status: ChangeStatus | null;
-}
-
-/** Remote Git untuk sinkronisasi (D-042). `allowFile` hanya untuk test (remote lokal). */
-export interface RemoteTarget {
-  url: string;
-  token?: string | null;
-  allowFile?: boolean;
-}
-
-export interface BlameRange {
-  /** Baris awal (mulai dari 1) dan jumlah baris berurutan dari commit yang sama. */
-  start: number;
-  count: number;
-  commit: string;
-}
-
-export interface BlameResult {
-  ranges: BlameRange[];
-  commits: Map<string, CommitInfo>;
-}
-
-export type MergeResult = { clean: true; tree: string } | { clean: false; conflicts: string[] };
+import type {
+  Author,
+  BlameResult,
+  Change,
+  CommitInfo,
+  CommitResult,
+  Entry,
+  FileChange,
+  Head,
+  HistoryEntry,
+  MergeResult,
+  RemoteTarget,
+  TreeEntry,
+} from './types.ts';
 
 /**
  * Akses tingkat-rendah ke satu repo workspace bare. Semua operasi memakai perintah
@@ -677,180 +608,4 @@ export async function mergeText(
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-}
-
-/** Environment proses git yang terisolasi (lihat D-021), untuk perintah di luar repo. */
-export function gitEnv(): Record<string, string> {
-  return baseEnv();
-}
-
-export function gitAt(baseDir: string, extraEnv: Record<string, string> = {}): SimpleGit {
-  return simpleGit({
-    baseDir,
-    // Hanya variabel GIT_* yang diset oleh modul ini; nilainya konstanta atau data user
-    // yang sudah divalidasi (nama/email author). GIT_CONFIG_GLOBAL selalu '/dev/null'.
-    allowEnvironment: GIT_ENV_KEYS,
-    unsafe: { allowUnsafeConfigPaths: true },
-  }).env(baseEnv(extraEnv));
-}
-
-function authorEnv(author: Author): Record<string, string> {
-  return {
-    GIT_AUTHOR_NAME: author.name,
-    GIT_AUTHOR_EMAIL: author.email,
-    GIT_COMMITTER_NAME: author.name,
-    GIT_COMMITTER_EMAIL: author.email,
-  };
-}
-
-// Field dipisah \x1f; record log diawali \x1e (lihat parseLog).
-const LOG_FORMAT = '%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s';
-
-const STATUS: Record<string, ChangeStatus> = {
-  A: 'added',
-  M: 'modified',
-  D: 'deleted',
-  R: 'renamed',
-  C: 'copied',
-  T: 'type',
-};
-
-/** Parse `git diff --name-status -z`: `S\0path\0` atau `R100\0lama\0baru\0`. */
-export function parseNameStatus(out: string): FileChange[] {
-  const parts = out.split('\0');
-  const changes: FileChange[] = [];
-  let i = 0;
-  while (i < parts.length) {
-    const code = (parts[i++] ?? '').trim();
-    if (!code) continue;
-    const status = STATUS[code.charAt(0)] ?? 'modified';
-    if (status === 'renamed' || status === 'copied') {
-      const oldPath = parts[i++] ?? '';
-      changes.push({ status, path: parts[i++] ?? '', oldPath });
-    } else {
-      changes.push({ status, path: parts[i++] ?? '' });
-    }
-  }
-  return changes;
-}
-
-/**
- * Parse `git log -z --format=%x1e<LOG_FORMAT> [--name-status]`. Tiap record: header, lalu
- * (bila ada name-status) `\0\n` diikuti entri name-status yang dipisah `\0`.
- */
-export function parseLog(out: string): HistoryEntry[] {
-  const entries: HistoryEntry[] = [];
-  for (const record of out.split('\x1e')) {
-    if (!record.replace(/\0/g, '').trim()) continue;
-    const nul = record.indexOf('\0');
-    const header = nul === -1 ? record : record.slice(0, nul);
-    const [commit = '', parents = '', name = '', email = '', date = '', subject = ''] =
-      header.split('\x1f');
-    const change = nul === -1 ? undefined : parseNameStatus(record.slice(nul + 1))[0];
-    entries.push({
-      commit: commit.trim(),
-      parents: parents.split(' ').filter(Boolean),
-      author: { name, email },
-      date,
-      subject,
-      path: change?.path ?? null,
-      status: change?.status ?? null,
-    });
-  }
-  return entries;
-}
-
-/** Parse `git blame --porcelain` menjadi rentang baris berurutan per commit. */
-export function parseBlame(out: string): BlameResult {
-  const ranges: BlameRange[] = [];
-  const commits = new Map<string, CommitInfo>();
-  const pending = new Map<string, Record<string, string>>();
-  let current: string | null = null;
-  for (const line of out.split('\n')) {
-    if (line.startsWith('\t')) continue; // isi baris file
-    const header = /^([0-9a-f]{40}(?:[0-9a-f]{24})?) \d+ (\d+)(?: \d+)?$/.exec(line);
-    if (header) {
-      const commit = header[1] ?? '';
-      const lineNo = Number(header[2]);
-      current = commit;
-      const last = ranges.at(-1);
-      if (last && last.commit === commit && last.start + last.count === lineNo) last.count += 1;
-      else ranges.push({ start: lineNo, count: 1, commit });
-      if (!commits.has(commit) && !pending.has(commit)) pending.set(commit, {});
-      continue;
-    }
-    const info = current ? pending.get(current) : undefined;
-    if (!current || !info) continue;
-    const space = line.indexOf(' ');
-    const key = space === -1 ? line : line.slice(0, space);
-    info[key] = space === -1 ? '' : line.slice(space + 1);
-    // `filename` selalu menjadi baris terakhir header sebuah commit.
-    if (key === 'filename') {
-      commits.set(current, {
-        commit: current,
-        parents: [],
-        author: {
-          name: info.author ?? '',
-          email: (info['author-mail'] ?? '').replace(/^<|>$/g, ''),
-        },
-        date: new Date(Number(info['author-time'] ?? 0) * 1000).toISOString(),
-        subject: info.summary ?? '',
-      });
-      pending.delete(current);
-    }
-  }
-  return { ranges, commits };
-}
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const batches: T[][] = [];
-  for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size));
-  return batches;
-}
-
-function parseLsTree(out: string): Entry[] {
-  const entries: Entry[] = [];
-  for (const record of out.split('\0')) {
-    if (!record) continue;
-    const tab = record.indexOf('\t');
-    const [mode = '', type = '', sha = ''] = record.slice(0, tab).split(' ');
-    if (type !== 'blob' && type !== 'tree' && type !== 'commit') continue;
-    entries.push({ path: record.slice(tab + 1), type, mode, sha });
-  }
-  return entries;
-}
-
-// Hanya variabel yang dibutuhkan untuk menemukan dan menjalankan git yang diwariskan.
-// Variabel lain (GIT_ASKPASS, GIT_DIR, GIT_SSH_COMMAND, ...) bisa mengubah perilaku
-// git secara tak terduga, dan simple-git sendiri memblokir sebagiannya.
-const INHERITED_ENV = ['PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL'];
-const GIT_ENV_KEYS = [
-  'GIT_CONFIG_NOSYSTEM',
-  'GIT_CONFIG_GLOBAL',
-  'GIT_TERMINAL_PROMPT',
-  'GIT_INDEX_FILE',
-  'GIT_WORK_TREE',
-  'GIT_AUTHOR_NAME',
-  'GIT_AUTHOR_EMAIL',
-  'GIT_COMMITTER_NAME',
-  'GIT_COMMITTER_EMAIL',
-] as const;
-
-function baseEnv(extra: Record<string, string> = {}): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    // Windows memakai `Path`/`SystemRoot`; cocokkan tanpa peka huruf besar-kecil.
-    if (value !== undefined && INHERITED_ENV.includes(key.toUpperCase())) env[key] = value;
-  }
-  return {
-    ...env,
-    // Abaikan config git global/sistem milik pengguna mesin (gpgsign, autocrlf, hooksPath, ...):
-    // perilaku storage harus sama di semua mesin. Config repo tetap dipakai.
-    GIT_CONFIG_NOSYSTEM: '1',
-    // Literal '/dev/null' dikenali juga oleh Git for Windows; os.devNull di Windows tidak.
-    GIT_CONFIG_GLOBAL: '/dev/null',
-    // Jangan pernah meminta input interaktif (kredensial) dari proses server.
-    GIT_TERMINAL_PROMPT: '0',
-    ...extra,
-  };
 }

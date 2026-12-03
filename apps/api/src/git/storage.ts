@@ -6,19 +6,18 @@ import { KeyedMutex } from '../lib/keyed-mutex.ts';
 import { normalizeWorkspacePath } from '../lib/path-safety.ts';
 import { ConflictError, FilesExistError, MergeConflictError, StorageError } from './errors.ts';
 import { ZERO_OID, assertBranchName } from './refs.ts';
-import {
-  WorkspaceRepo,
-  syncWorktree,
-  type Author,
-  type BlameResult,
-  type Change,
-  type CommitResult,
-  type FileChange,
-  type Head,
-  type HistoryEntry,
-  type RemoteTarget,
-  type TreeEntry,
-} from './repo.ts';
+import { WorkspaceRepo, syncWorktree } from './repo.ts';
+import type {
+  Author,
+  BlameResult,
+  Change,
+  CommitResult,
+  FileChange,
+  Head,
+  HistoryEntry,
+  RemoteTarget,
+  TreeEntry,
+} from './types.ts';
 
 export const DEFAULT_BRANCH = 'main';
 const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

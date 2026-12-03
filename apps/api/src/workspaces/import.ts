@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { isBranchName } from '../git/refs.ts';
-import { gitEnv } from '../git/repo.ts';
+import { gitEnv } from '../git/git-env.ts';
 import { normalizeWorkspacePath } from '../lib/path-safety.ts';
 
 export interface ImportLimits {

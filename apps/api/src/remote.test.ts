@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
 import { workspaceRemote } from './db/schema.ts';
-import { gitEnv } from './git/repo.ts';
+import { gitEnv } from './git/git-env.ts';
 import { secretBox } from './lib/secret-box.ts';
 import { validateRemoteUrl } from './routes/remote.ts';
 import { createHarness, type Harness, type TestUser } from './test/harness.ts';

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Services } from '../context.ts';
 import { workspace, workspaceMember } from '../db/schema.ts';
 import { StorageError } from '../git/errors.ts';
-import type { Author } from '../git/repo.ts';
+import type { Author } from '../git/types.ts';
 
 export type WorkspaceRow = typeof workspace.$inferSelect;
 

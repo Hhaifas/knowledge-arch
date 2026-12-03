@@ -7,7 +7,7 @@ import { can, type Permission, type Role } from '../auth/rbac.ts';
 import { TOKEN_PREFIX, effectiveRole, hashToken } from '../auth/tokens.ts';
 import type { AppEnv, Services } from '../context.ts';
 import { apiToken, user as userTable, workspaceMember } from '../db/schema.ts';
-import type { Author } from '../git/repo.ts';
+import type { Author } from '../git/types.ts';
 import { httpError } from './errors.ts';
 
 /**

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { UnsafePathError } from '../lib/path-safety.ts';
 import { ConflictError, FilesExistError, StorageError } from './errors.ts';
-import { gitAt } from './repo.ts';
+import { gitAt } from './git-env.ts';
 import { WorkspaceStorage } from './storage.ts';
 
 const alice = { name: 'Alice', email: 'alice@example.com' };

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog, workspaceMember } from './db/schema.ts';
 import { loadEnv } from './env.ts';
-import { gitAt } from './git/repo.ts';
+import { gitAt } from './git/git-env.ts';
 import { createHarness, type Harness, type TestUser } from './test/harness.ts';
 
 let h: Harness;
