@@ -4,43 +4,30 @@ import { formatOf } from '@knowledge-arch/mdx-kit/preview';
 import { Button, cn } from '@knowledge-arch/ui/react';
 import {
   AlertTriangle,
-  CircleCheck,
-  CircleDot,
   Columns2,
   Eye,
   GitCompareArrows,
-  Loader2,
-  Radio,
   Save,
   SquareCode,
-  Unplug,
   Users,
 } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useCollab, useCollabPreference } from '@/hooks/use-collab';
-import { useDocument, type SaveStatus } from '@/hooks/use-document';
-import type { CollabPeer, CollabStatus } from '@/lib/collab';
-import { ApiError, api, type HistoryEntry } from '@/lib/api';
-import {
-  altFromPath,
-  assetDirFor,
-  isUploadableImage,
-  pastedImageName,
-  rawFileUrl,
-  relativeLink,
-  resolveImagePath,
-} from '@/lib/assets';
+import { useDocument } from '@/hooks/use-document';
+import { useImageUpload } from '@/hooks/use-image-upload';
+import type { HistoryEntry } from '@/lib/api';
 import { SLASH_COMMANDS, type SlashCommand } from '@/lib/slash-commands';
 import type { UnsafeInfo } from '@/components/visual/visual-editor';
 import { AiAssistMenu, useFeatures } from './ai-assist';
 import { BlameView } from './blame-view';
 import { ConflictDialog } from './conflict-dialog';
 import { DiffView } from './diff-view';
+import { EditorNotice } from './editor-notice';
+import { CollabIndicator, StatusBadge } from './editor-status';
 import { PreviewPane } from './preview-pane';
 import {
   SourceEditor,
@@ -90,99 +77,6 @@ interface Props {
   onCommentClick?: (id: string) => void;
 }
 
-function StatusBadge({ status }: { status: SaveStatus }) {
-  const t = useTranslations('editor.status');
-  const icon = {
-    clean: <CircleCheck className="text-success" />,
-    saved: <CircleCheck className="text-success" />,
-    dirty: <CircleDot className="text-warning" />,
-    draft: <CircleDot className="text-warning" />,
-    saving: <Loader2 className="animate-spin" />,
-    conflict: <AlertTriangle className="text-danger" />,
-    error: <AlertTriangle className="text-danger" />,
-  }[status];
-  return (
-    <span
-      role="status"
-      data-status={status}
-      className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5"
-    >
-      {icon}
-      {t(status)}
-    </span>
-  );
-}
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const last = parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '';
-  return ((parts[0]?.[0] ?? '') + last).toUpperCase();
-}
-
-/** Status kolaborasi + peserta lain di file ini (presence). */
-function CollabIndicator({
-  status,
-  peers,
-  enabled,
-  onToggle,
-}: {
-  status: CollabStatus;
-  peers: CollabPeer[];
-  enabled: boolean;
-  onToggle(): void;
-}) {
-  const t = useTranslations('editor.collab');
-  const state = !enabled ? 'off' : status;
-  // Satu orang bisa membuka file yang sama di beberapa tab: tampilkan per user.
-  const people = [...new Map(peers.map((p) => [p.id, p])).values()];
-  const Icon =
-    state === 'live'
-      ? people.length > 0
-        ? Users
-        : Radio
-      : state === 'connecting' || state === 'reconnecting'
-        ? Loader2
-        : Unplug;
-  return (
-    <div className="flex items-center gap-1.5" data-testid="collab" data-collab={state}>
-      {people.length > 0 ? (
-        <div className="flex -space-x-1.5" aria-label={t('peers', { count: people.length })}>
-          {people.slice(0, 4).map((peer) => (
-            <span
-              key={peer.id}
-              title={peer.readOnly ? t('peerViewer', { name: peer.name }) : peer.name}
-              data-testid="collab-peer"
-              className="grid size-6 place-items-center rounded-full border-2 border-background text-[10px] font-semibold text-white"
-              style={{ backgroundColor: peer.color }}
-            >
-              {initials(peer.name)}
-            </span>
-          ))}
-          {people.length > 4 ? (
-            <span className="grid size-6 place-items-center rounded-full border-2 border-background bg-muted text-[10px]">
-              {`+${people.length - 4}`}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-pressed={enabled}
-        title={enabled ? t('turnOff') : t('turnOn')}
-        className={cn(
-          'flex h-6 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-muted [&_svg]:size-3.5',
-          state === 'live' && 'text-success',
-          state === 'reconnecting' && 'text-warning',
-        )}
-      >
-        <Icon className={cn(Icon === Loader2 && 'animate-spin')} />
-        <span className="hidden lg:inline">{t(state)}</span>
-      </button>
-    </div>
-  );
-}
-
 export function FileEditor({
   workspaceId,
   branch,
@@ -208,7 +102,6 @@ export function FileEditor({
   );
   // D-011: editor visual menulis teks utuh; selama ada penulis lain di room ia hanya-baca.
   const otherWriters = doc.live ? peers.filter((p) => !p.readOnly).length : 0;
-  const queryClient = useQueryClient();
   const [topLine, setTopLine] = useState(1);
   const [problems, setProblems] = useState(0);
   const editor = useRef<SourceEditorHandle | null>(null);
@@ -247,10 +140,7 @@ export function FileEditor({
     },
     [doc, sharedText],
   );
-  const blockVisual = useCallback((info: UnsafeInfo) => {
-    console.warn('[visual] dibuka di mode source:', info);
-    setVisualBlocked(info);
-  }, []);
+  const blockVisual = useCallback((info: UnsafeInfo) => setVisualBlocked(info), []);
   const changeMode = (next: EditorMode) => {
     if (next === 'visual') setVisualBlocked(null); // coba lagi (mis. setelah memperbaiki di source)
     onModeChange(next);
@@ -290,57 +180,7 @@ export function FileEditor({
     SLASH_COMMANDS.map((c) => [c.id, t(`slash.${c.id}`)]),
   ) as Record<SlashCommand['id'], string>;
 
-  /** Unggah gambar ke folder aset dokumen (satu commit) → URL relatif untuk dokumen. */
-  const uploadImage = useCallback(
-    async (file: File): Promise<string> => {
-      if (!isUploadableImage(file)) {
-        toast.error(t('assets.unsupported'));
-        throw new Error('unsupported');
-      }
-      const id = toast.loading(t('assets.uploading', { name: file.name }));
-      try {
-        const asset = await api.uploadAsset(workspaceId, {
-          file,
-          name: pastedImageName(file),
-          dir: assetDirFor(path),
-          branch,
-        });
-        toast.success(t('assets.uploaded', { path: asset.path }), { id });
-        void queryClient.invalidateQueries({ queryKey: ['tree', workspaceId, branch] });
-        void queryClient.invalidateQueries({ queryKey: ['branches', workspaceId] });
-        return relativeLink(path, asset.path);
-      } catch (error) {
-        const body = error instanceof ApiError ? error.body : null;
-        const message =
-          body?.error === 'file_too_large' || body?.error === 'payload_too_large'
-            ? t('assets.tooLarge')
-            : body?.error === 'unsupported_type'
-              ? t('assets.unsupported')
-              : t('common.errorGeneric', { message: (error as Error).message });
-        toast.error(message, { id });
-        throw error;
-      }
-    },
-    [workspaceId, path, branch, t, queryClient],
-  );
-  const uploadForSource = useCallback(
-    async (file: File) => {
-      try {
-        const link = await uploadImage(file);
-        return `![${altFromPath(link)}](${link})`;
-      } catch {
-        return null;
-      }
-    },
-    [uploadImage],
-  );
-  const resolveImage = useCallback(
-    (src: string) => {
-      const target = resolveImagePath(path, src);
-      return target ? rawFileUrl(workspaceId, target, branch) : src;
-    },
-    [path, workspaceId, branch],
-  );
+  const { uploadImage, uploadForSource, resolveImage } = useImageUpload(workspaceId, branch, path);
 
   const save = useCallback(() => {
     if (!canWrite) return;
@@ -469,71 +309,73 @@ export function FileEditor({
       </div>
 
       {doc.draftNotice ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs">
-          <span>
-            {t(doc.draftNotice === 'restored' ? 'editor.draftRestored' : 'editor.draftStale')}
-          </span>
-          {doc.draftNotice === 'stale' ? (
-            <Button size="sm" onClick={doc.restoreStaleDraft}>
-              {t('editor.restoreDraft')}
-            </Button>
-          ) : null}
-          <Button size="sm" variant="ghost" onClick={doc.discardDraft}>
-            {t('editor.discardDraft')}
-          </Button>
-        </div>
+        <EditorNotice
+          actions={
+            <>
+              {doc.draftNotice === 'stale' ? (
+                <Button size="sm" onClick={doc.restoreStaleDraft}>
+                  {t('editor.restoreDraft')}
+                </Button>
+              ) : null}
+              <Button size="sm" variant="ghost" onClick={doc.discardDraft}>
+                {t('editor.discardDraft')}
+              </Button>
+            </>
+          }
+        >
+          {t(doc.draftNotice === 'restored' ? 'editor.draftRestored' : 'editor.draftStale')}
+        </EditorNotice>
       ) : null}
 
       {mode === 'visual' && visualBlocked ? (
-        <div
+        <EditorNotice
           role="status"
-          data-testid="visual-fallback"
-          className="flex flex-wrap items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs"
+          testId="visual-fallback"
+          icon={<AlertTriangle className="text-warning" />}
+          actions={
+            <Button size="sm" variant="ghost" onClick={() => changeMode('visual')}>
+              {t('editor.visualRetry')}
+            </Button>
+          }
         >
-          <AlertTriangle className="size-3.5 text-warning" />
-          <span>{t('editor.visualFallback', { line: visualBlocked.line })}</span>
-          <Button size="sm" variant="ghost" onClick={() => changeMode('visual')}>
-            {t('editor.visualRetry')}
-          </Button>
-        </div>
+          {t('editor.visualFallback', { line: visualBlocked.line })}
+        </EditorNotice>
       ) : null}
 
       {doc.live && collab.snapshot.external ? (
-        <div
+        <EditorNotice
           role="alert"
-          data-testid="collab-external"
-          className="flex flex-wrap items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs"
+          testId="collab-external"
+          icon={<AlertTriangle className="text-danger" />}
+          actions={
+            <Button size="sm" variant="ghost" onClick={() => changeMode('diff')}>
+              {t('editor.collab.viewDiff')}
+            </Button>
+          }
         >
-          <AlertTriangle className="size-3.5 text-danger" />
-          <span>{t('editor.collab.external')}</span>
-          <Button size="sm" variant="ghost" onClick={() => changeMode('diff')}>
-            {t('editor.collab.viewDiff')}
-          </Button>
-        </div>
+          {t('editor.collab.external')}
+        </EditorNotice>
       ) : null}
 
       {doc.live && collab.snapshot.removed ? (
-        <div
-          role="alert"
-          className="flex items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs"
-        >
-          <AlertTriangle className="size-3.5 text-danger" />
-          <span>{t('editor.collab.removed')}</span>
-        </div>
+        <EditorNotice role="alert" icon={<AlertTriangle className="text-danger" />}>
+          {t('editor.collab.removed')}
+        </EditorNotice>
       ) : null}
 
       {effectiveMode === 'visual' && canWrite && otherWriters > 0 ? (
-        <div
+        <EditorNotice
           role="status"
-          data-testid="visual-collab-readonly"
-          className="flex flex-wrap items-center gap-2 border-b border-border bg-accent-subtle px-3 py-1.5 text-xs"
+          testId="visual-collab-readonly"
+          icon={<Users />}
+          actions={
+            <Button size="sm" variant="ghost" onClick={() => changeMode('source')}>
+              {t('editor.mode.source')}
+            </Button>
+          }
         >
-          <Users className="size-3.5" />
-          <span>{t('editor.collab.visualReadOnly')}</span>
-          <Button size="sm" variant="ghost" onClick={() => changeMode('source')}>
-            {t('editor.mode.source')}
-          </Button>
-        </div>
+          {t('editor.collab.visualReadOnly')}
+        </EditorNotice>
       ) : null}
 
       <div className="min-h-0 flex-1">
