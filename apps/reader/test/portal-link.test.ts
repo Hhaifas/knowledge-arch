@@ -1,20 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { portalNavItem } from '../portal-link';
+import { DEV_LANDING_URL, portalNavItem } from '../portal-link';
 
 describe('portalNavItem', () => {
-  it('mati secara default', () => {
-    expect(portalNavItem({})).toBeNull();
+  it('dev reader tanpa KA_PORTAL_URL kembali ke landing studio dev', () => {
+    expect(portalNavItem({})).toEqual({
+      type: 'html',
+      position: 'left',
+      value: `<a class="navbar__item navbar__link" href="${DEV_LANDING_URL}">← Beranda</a>`,
+    });
+  });
+
+  it('string kosong mematikan tautan', () => {
+    expect(portalNavItem({ KA_PORTAL_URL: '' })).toBeNull();
     expect(portalNavItem({ KA_PORTAL_URL: '  ' })).toBeNull();
   });
 
   it('path di origin situs dan URL http(s) menjadi tautan biasa tanpa baseUrl', () => {
-    expect(portalNavItem({ KA_PORTAL_URL: '/' })).toEqual({
-      type: 'html',
-      position: 'right',
-      value: '<a class="navbar__item navbar__link" href="/">Semua dokumentasi</a>',
-    });
-    expect(portalNavItem({ KA_PORTAL_URL: 'https://docs.example.com/' })?.value).toContain(
-      'href="https://docs.example.com/"',
+    expect(portalNavItem({ KA_PORTAL_URL: '/' })?.value).toContain('href="/"');
+    expect(portalNavItem({ KA_PORTAL_URL: 'https://docs.example.com/welcome' })?.value).toContain(
+      'href="https://docs.example.com/welcome"',
     );
   });
 

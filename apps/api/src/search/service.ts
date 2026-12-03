@@ -61,11 +61,6 @@ export interface PublicDocument {
   readerPath: string | null;
 }
 
-export interface PublicSearchHit extends PublicDocument {
-  snippet: string | null;
-  score: number;
-}
-
 export interface SearchResult {
   commit: string;
   hits: SearchHit[];
@@ -161,24 +156,6 @@ export class SearchService {
       }))
       .sort((a, b) => a.path.localeCompare(b.path));
     return { commit: index.commit, documents };
-  }
-
-  /** Pencarian untuk portal publik: judul, path, URL reader, cuplikan, skor. Tanpa penulis. */
-  async publicSearch(
-    workspaceId: string,
-    branch: string,
-    q: string,
-    limit: number,
-  ): Promise<PublicSearchHit[]> {
-    const { hits } = await this.search(workspaceId, branch, { q, limit });
-    const index = await this.#index(workspaceId, branch);
-    return hits.map((hit) => ({
-      path: hit.path,
-      title: hit.title,
-      readerPath: readerPathFor(hit.path, index.docs.get(hit.path)?.content ?? ''),
-      snippet: hit.snippet?.text ?? null,
-      score: hit.score,
-    }));
   }
 
   /**

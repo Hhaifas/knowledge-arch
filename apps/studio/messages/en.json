@@ -9,7 +9,8 @@
     "loading": "Loading…",
     "retry": "Retry",
     "errorGeneric": "Something went wrong: {message}",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "home": "Home"
   },
   "auth": {
     "title": "Sign in to Studio",
@@ -45,8 +46,6 @@
     }
   },
   "dashboard": {
-    "portal": "Portal",
-    "portalHint": "Public portal: all published documentation",
     "title": "Workspaces",
     "subtitle": "Each workspace is a Git repository of documents and assets.",
     "newWorkspace": "New workspace",
@@ -629,7 +628,6 @@
     "title": "Documentation that is pleasant to write and clean to read",
     "subtitle": "A studio for writing Markdown/MDX with visual and source editors, published to a Docusaurus site. Every change is a Git commit.",
     "cta": "Start writing",
-    "ctaSecondary": "See features",
     "featuresTitle": "Everything a docs team needs",
     "features": {
       "editor": {
@@ -672,10 +670,40 @@
         "body": "Publish to main; the Docusaurus site rebuilds automatically."
       }
     },
-    "footer": "Source of truth: your Git repository."
+    "footer": "Source of truth: your Git repository.",
+    "docs": "Documentation",
+    "readDocs": "Read the docs",
+    "docsMenuLabel": "Choose documentation",
+    "docsEmpty": "No published documentation yet",
+    "docsLoading": "Loading…",
+    "docsCount": "{count, plural, one {# document} other {# documents}}",
+    "openStudio": "Open Studio",
+    "overview": {
+      "title": "Published documentation",
+      "subtitle": "Docusaurus sites that have been built and how readers use them.",
+      "range": "Time range",
+      "days": "{count} days",
+      "open": "Open documentation",
+      "updated": "Updated {date}",
+      "kpi": {
+        "workspaces": "Published workspaces",
+        "documents": "Documents",
+        "views": "Visits"
+      },
+      "visits": "Daily visits",
+      "visitsEmpty": "No visits in this range yet.",
+      "top": "Most read documents",
+      "empty": "No site has been built yet. Sign in to Studio, open a workspace, then press Publish or Build reader.",
+      "loading": "Loading statistics…",
+      "error": "Statistics could not be loaded.",
+      "showTable": "Show as table",
+      "day": "Date",
+      "unpublished": "Not published",
+      "unpublishedHint": "Press Publish or Build reader in Studio.",
+      "openInStudio": "Open in Studio"
+    }
   },
   "analytics": {
-    "portal": "Public portal",
     "title": "Analytics",
     "back": "Back to workspace",
     "range": "Time range",

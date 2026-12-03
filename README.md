@@ -149,22 +149,21 @@ Cara data kunjungan terkumpul:
 - Situs yang dibangun sebelum fitur ini belum mengirim kunjungan: tekan **Publish** atau **Build reader** sekali.
 - Dev reader `:3001` ikut mencatat bila `WORKSPACE_PATH` menunjuk worktree workspace API (`data/workspaces/<id>/main`); origin-nya diizinkan lewat `READER_DEV_ORIGIN`.
 
-## Portal publik
+## Landing dan dokumentasi terbit
 
-Satu halaman tanpa login untuk semua dokumentasi yang sudah terbit: `http://localhost:3003/` (dev, listener situs API) atau `http://localhost:8080/` (Docker Compose, lewat nginx `sites`). Tombol **Portal** ada di beranda Studio dan halaman analitik.
+Landing Studio `http://localhost:3002/welcome` adalah pintu masuk untuk pembaca dan penulis (D-065), bisa dibuka tanpa login:
 
-- **Beranda:** jumlah workspace terbit, dokumen, dan kunjungan; kartu per workspace; grafik kunjungan 7/30/90 hari; dokumen terpopuler lintas workspace.
-- **Detail workspace** (`/w/<id>`): semua dokumen per folder dengan tombol **Pratinjau**, **Baca** (tab baru), dan **Edit di Studio** (butuh login di Studio).
-- **Pencarian** (`/cari?q=`) di semua workspace terbit.
-- **Pratinjau:** panel di kanan menampilkan situs Docusaurus tanpa pindah halaman.
+- **Baca dokumentasi:** tombol di hero (dan **Dokumentasi** di header) langsung membuka situs Docusaurus bila hanya ada satu situs terbit, atau menu pilihan situs bila ada beberapa.
+- **Section kedua, Dokumentasi terbit:** kartu per workspace terbit dengan tombol **Buka dokumentasi**, jumlah workspace/dokumen/kunjungan, grafik kunjungan 7/30/90 hari, dan dokumen terpopuler. Datanya dari `GET /public/overview` (publik, tanpa nama atau email penulis).
+- **Masuk** / **Buka Studio:** tombol ke login, atau ke dashboard bila sudah login.
 
-Yang muncul hanya workspace yang situsnya sudah dibangun (**Publish** atau **Build reader**), karena isinya memang sudah terbuka di situs. Portal tidak menampilkan nama atau email penulis, tidak memakai cookie, dan tidak menjalankan JavaScript (HTML + SVG dari server, CSP tanpa `script-src`). Pratinjau memakai iframe sandbox tanpa `allow-same-origin`, jadi JS situs tidak bisa menyentuh halaman portal.
+Jalan kembali ke landing:
 
-Pengaturan:
+- Dari Studio: ikon **Beranda** di header setiap halaman.
+- Dari situs dokumentasi: tautan navbar **← Beranda** (`<STUDIO_ORIGIN>/welcome`; override dengan `BUILD_PORTAL_URL`). Situs lama perlu dibangun ulang agar tautannya muncul.
+- `http://localhost:3003/` (dan `http://localhost:8080/` di Docker Compose) dialihkan ke landing; situs tetap di `/sites/<id>/` (Compose: `/<id>/`).
 
-- `NEXT_PUBLIC_PORTAL_URL`: tujuan tombol Portal di Studio (default `http://localhost:3003/`; image Docker `http://localhost:8080/`). Tertanam saat build studio.
-- `BUILD_PORTAL_URL` (opsional): tautan navbar **Semua dokumentasi** di setiap situs hasil build, mis. `/` (portal satu origin dengan situs). Kosong = tanpa tautan. Situs lama perlu dibangun ulang.
-- Docker Compose: API menyajikan halaman portal saat `SITES_PORT=0`, dan nginx `sites` meneruskan `/`, `/w/`, `/cari`, `/_portal/` ke API.
+Pengunjung hanya melihat workspace yang situsnya sudah dibangun (**Publish** atau **Build reader**), karena isinya memang sudah terbuka di situs. Pengguna yang login juga melihat workspace miliknya yang belum terbit, dengan tombol ke Studio. Situs per workspace membutuhkan `NEXT_PUBLIC_READER_URL` dan `BUILD_BASE_URL` yang memuat `{id}`, dan di produksi ID workspace harus ada di `BUILD_APPROVED_WORKSPACES`; `start:prod` memperingatkan bila tidak.
 
 ## Fitur opsional
 
@@ -189,14 +188,14 @@ docker compose exec api node --import tsx src/scripts/seed.ts   # opsional: user
 | -------- | --------------------------------- | --------------------------------------------------------------------- |
 | studio   | http://localhost:3002             | Preview MDX di http://127.0.0.1:3002 (origin berbeda)                 |
 | api      | http://localhost:4000             | `/health`, `/docs`                                                    |
-| sites    | http://localhost:8080/&lt;id&gt;/ | Situs hasil build, origin terpisah; portal publik di `/` (dari API)   |
+| sites    | http://localhost:8080/&lt;id&gt;/ | Situs hasil build, origin terpisah; `/` dialihkan ke landing studio   |
 | builder  | (internal)                        | Jaringan `internal`, worktree read-only, tanpa secret/DB, memori 2 GB |
 | postgres | (internal)                        | Volume `ka-pg`                                                        |
 
 Catatan produksi:
 
 - Build hanya untuk workspace yang disetujui: isi `BUILD_APPROVED_WORKSPACES` (ID dipisah koma) atau `BUILD_REQUIRE_APPROVAL=false` bila semua penulis tepercaya.
-- Nilai studio dibakar saat `next build`: ubah build arg `API_ORIGIN`, `STUDIO_ORIGIN`, `NEXT_PUBLIC_PREVIEW_ORIGIN`, `NEXT_PUBLIC_READER_URL` (boleh memuat `{id}`), `NEXT_PUBLIC_PORTAL_URL` di `Dockerfile`/compose untuk domain sungguhan, dan pasang HTTPS di reverse proxy di depannya (`TRUST_PROXY=true`).
+- Nilai studio dibakar saat `next build`: ubah build arg `API_ORIGIN`, `STUDIO_ORIGIN`, `NEXT_PUBLIC_PREVIEW_ORIGIN`, `NEXT_PUBLIC_READER_URL` (boleh memuat `{id}`) di `Dockerfile`/compose untuk domain sungguhan, dan pasang HTTPS di reverse proxy di depannya (`TRUST_PROXY=true`).
 - Preview MDX wajib di origin berbeda dari studio (subdomain terpisah), begitu juga situs hasil build.
 - `deploy/nginx-sites.conf` adalah template nginx: `${STUDIO_ORIGIN}` diisi saat container start, agar hanya studio yang boleh menyematkan situs (panel Reader). Bila dipakai di luar Docker, ganti nilainya secara manual.
 - Data: volume `ka-data` (repo Git workspace, sampah) dan `ka-sites`; cadangkan keduanya bersama database.

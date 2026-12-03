@@ -2,7 +2,7 @@
 
 import { Button, cn } from '@knowledge-arch/ui/react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, Eye, Globe, PanelRight, PencilLine } from 'lucide-react';
+import { ChevronLeft, Eye, PanelRight, PencilLine } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
@@ -16,7 +16,7 @@ import {
   readerUrlForVisit,
 } from '@/lib/analytics';
 import { api, type AnalyticsDays } from '@/lib/api';
-import { PORTAL_URL, READER_URL, readerSiteUrl } from '@/lib/reader-url';
+import { READER_URL, readerSiteUrl } from '@/lib/reader-url';
 import { readerOrigin, type ReaderPage } from '@/lib/reader-bridge';
 import { StackedBars, StatTile, TrendChart } from './charts';
 import { ReaderPanel } from './reader-panel';
@@ -113,11 +113,6 @@ export function AnalyticsView({ workspaceId }: { workspaceId: string }) {
       <AppHeader
         actions={
           <>
-            <Button asChild variant="ghost" size="icon" title={t('portal')}>
-              <a href={PORTAL_URL} target="_blank" rel="noopener" aria-label={t('portal')}>
-                <Globe />
-              </a>
-            </Button>
             <div
               role="radiogroup"
               aria-label={t('range')}

@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { Scalar } from '@scalar/hono-api-reference';
 import { bodyLimit } from 'hono/body-limit';
@@ -10,7 +9,6 @@ import type { AppEnv, Services } from './context.ts';
 import { handleError, httpError } from './http/errors.ts';
 import { clientIp, sessionMiddleware } from './http/middleware.ts';
 import { rateLimit } from './lib/rate-limit.ts';
-import { PortalService } from './portal/service.ts';
 import { aiRoutes } from './routes/ai.ts';
 import { analyticsRoutes } from './routes/analytics.ts';
 import { assetRoutes } from './routes/assets.ts';
@@ -20,13 +18,13 @@ import { commentRoutes } from './routes/comments.ts';
 import { fileRoutes } from './routes/files.ts';
 import { historyRoutes } from './routes/history.ts';
 import { memberRoutes } from './routes/members.ts';
+import { publicRoutes } from './routes/public.ts';
 import { remoteRoutes } from './routes/remote.ts';
 import { searchRoutes } from './routes/search.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { transferRoutes } from './routes/transfer.ts';
 import { validationHook } from './routes/validation.ts';
 import { workspaceRoutes } from './routes/workspaces.ts';
-import { portalRoutes } from './sites/portal.ts';
 import type { Cloner } from './workspaces/import.ts';
 
 const MINUTE = 60_000;
@@ -71,27 +69,6 @@ export function createApp(
       trustProxy: env.TRUST_PROXY || env.ANALYTICS_TRUST_PROXY,
     }),
   );
-
-  // Portal publik (D-062) di app API hanya bila listener situs mati (Compose: nginx situs
-  // mem-proxy `/`, `/w/`, `/cari`, `/_portal/` ke sini, D-063). Selain itu portal ada di
-  // listener situs (server.ts), origin yang sama dengan situs hasil build.
-  if (env.SITES_PORT === 0) {
-    app.route(
-      '/',
-      portalRoutes({
-        service: new PortalService({
-          db: services.db,
-          storage: services.storage,
-          search: services.search,
-          sitesDir: path.join(env.DATA_DIR, 'sites'),
-        }),
-        studioOrigin: env.STUDIO_ORIGIN,
-        frameAncestors: [env.STUDIO_ORIGIN],
-        trustProxy: env.TRUST_PROXY || env.ANALYTICS_TRUST_PROXY,
-        siteBaseUrl: env.BUILD_BASE_URL,
-      }),
-    );
-  }
 
   // Endpoint login/daftar dibatasi lebih ketat per IP (cegah brute force).
   app.use(
@@ -146,6 +123,7 @@ export function createApp(
   app.route('/', remoteRoutes(services, options));
   app.route('/', aiRoutes(services));
   app.route('/', analyticsRoutes(services));
+  app.route('/', publicRoutes(services));
 
   app.get('/openapi.json', (c) => {
     const doc = app.getOpenAPI31Document({

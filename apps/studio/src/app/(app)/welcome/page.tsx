@@ -1,8 +1,12 @@
 import { buttonVariants, cn } from '@knowledge-arch/ui/react';
 import { ArrowRight, FileCode2, GitBranch, History, Network, Search, Users } from 'lucide-react';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { LanguageSwitch } from '@/components/language-switch';
+import { DocsMenu } from '@/components/landing/docs-menu';
+import { PublicOverview } from '@/components/landing/public-overview';
+import { hasSessionCookie } from '@/lib/session-cookie';
 
 const FEATURES = [
   { id: 'editor', Icon: FileCode2 },
@@ -15,9 +19,17 @@ const FEATURES = [
 
 const STEPS = ['write', 'review', 'publish'] as const;
 
-/** Landing publik (SPEC 6). Pengguna yang sudah login langsung ke dashboard (proxy). */
+/**
+ * Landing publik (SPEC 6) dan pintu masuk dokumentasi (D-065): tombol ke situs Docusaurus yang
+ * sudah terbit, statistik publik di section kedua, dan jalan ke Studio. Pengguna yang sudah login
+ * juga bisa membukanya (tombol Beranda di Studio); tombol masuk lalu menjadi "Buka Studio".
+ */
 export default async function WelcomePage() {
   const t = await getTranslations('landing');
+  const signedIn = hasSessionCookie(await cookies());
+  const studio = signedIn
+    ? { href: '/', header: t('openStudio'), cta: t('openStudio') }
+    : { href: '/login', header: t('signIn'), cta: t('cta') };
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -34,8 +46,9 @@ export default async function WelcomePage() {
           </span>
           <nav aria-label={t('navLabel')} className="ml-auto flex items-center gap-2">
             <LanguageSwitch />
-            <Link href="/login" className={buttonVariants({ size: 'sm', variant: 'ghost' })}>
-              {t('signIn')}
+            <DocsMenu variant="compact" />
+            <Link href={studio.href} className={buttonVariants({ size: 'sm', variant: 'ghost' })}>
+              {studio.header}
             </Link>
           </nav>
         </div>
@@ -59,21 +72,18 @@ export default async function WelcomePage() {
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link
-                href="/login"
+                href={studio.href}
                 className={cn(buttonVariants({ variant: 'primary' }), 'h-10 px-5 text-sm')}
               >
-                {t('cta')}
+                {studio.cta}
                 <ArrowRight />
               </Link>
-              <a
-                href="#features"
-                className={cn(buttonVariants({ variant: 'secondary' }), 'h-10 px-5 text-sm')}
-              >
-                {t('ctaSecondary')}
-              </a>
+              <DocsMenu variant="hero" />
             </div>
           </div>
         </section>
+
+        <PublicOverview signedIn={signedIn} />
 
         <section
           id="features"

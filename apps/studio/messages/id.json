@@ -9,7 +9,8 @@
     "loading": "Memuat…",
     "retry": "Coba lagi",
     "errorGeneric": "Terjadi kesalahan: {message}",
-    "skipToContent": "Lompat ke konten utama"
+    "skipToContent": "Lompat ke konten utama",
+    "home": "Beranda"
   },
   "auth": {
     "title": "Masuk ke Studio",
@@ -45,8 +46,6 @@
     }
   },
   "dashboard": {
-    "portal": "Portal",
-    "portalHint": "Portal publik: semua dokumentasi yang terbit",
     "title": "Workspace",
     "subtitle": "Setiap workspace adalah repo Git berisi dokumen dan aset.",
     "newWorkspace": "Workspace baru",
@@ -629,7 +628,6 @@
     "title": "Dokumentasi yang nyaman ditulis dan rapi dibaca",
     "subtitle": "Studio untuk menulis Markdown/MDX dengan editor visual dan source, lalu terbitkan ke situs Docusaurus. Setiap perubahan adalah commit Git.",
     "cta": "Mulai menulis",
-    "ctaSecondary": "Lihat fitur",
     "featuresTitle": "Semua yang dibutuhkan tim dokumentasi",
     "features": {
       "editor": {
@@ -672,10 +670,40 @@
         "body": "Publish ke main; situs Docusaurus dibangun ulang otomatis."
       }
     },
-    "footer": "Sumber kebenaran: repo Git Anda."
+    "footer": "Sumber kebenaran: repo Git Anda.",
+    "docs": "Dokumentasi",
+    "readDocs": "Baca dokumentasi",
+    "docsMenuLabel": "Pilih dokumentasi",
+    "docsEmpty": "Belum ada dokumentasi terbit",
+    "docsLoading": "Memuat…",
+    "docsCount": "{count, plural, other {# dokumen}}",
+    "openStudio": "Buka Studio",
+    "overview": {
+      "title": "Dokumentasi terbit",
+      "subtitle": "Situs Docusaurus yang sudah dibangun dan aktivitas pembacanya.",
+      "range": "Rentang waktu",
+      "days": "{count} hari",
+      "open": "Buka dokumentasi",
+      "updated": "Diperbarui {date}",
+      "kpi": {
+        "workspaces": "Workspace terbit",
+        "documents": "Dokumen",
+        "views": "Kunjungan"
+      },
+      "visits": "Kunjungan harian",
+      "visitsEmpty": "Belum ada kunjungan di rentang ini.",
+      "top": "Dokumen terpopuler",
+      "empty": "Belum ada situs yang dibangun. Masuk ke Studio, buka workspace, lalu tekan Publish atau Build reader.",
+      "loading": "Memuat statistik…",
+      "error": "Statistik tidak bisa dimuat.",
+      "showTable": "Tampilkan sebagai tabel",
+      "day": "Tanggal",
+      "unpublished": "Belum terbit",
+      "unpublishedHint": "Tekan Publish atau Build reader di Studio.",
+      "openInStudio": "Buka di Studio"
+    }
   },
   "analytics": {
-    "portal": "Portal publik",
     "title": "Analitik",
     "back": "Kembali ke workspace",
     "range": "Rentang waktu",

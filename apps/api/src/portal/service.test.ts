@@ -65,29 +65,6 @@ describe('PortalService', () => {
     expect(list[0]?.documents).toBeGreaterThanOrEqual(2);
   });
 
-  it('detail: URL reader menghormati prefiks angka dan slug, partial dibuang', async () => {
-    const detail = await portal.workspaceDetail(published, 30);
-    const byPath = new Map(detail?.documents.map((d) => [d.path, d]));
-    expect(byPath.get('docs/01-mulai/pasang.md')).toMatchObject({
-      title: 'Cara pasang',
-      readerPath: '/mulai/pasang',
-      updatedAt: expect.any(String),
-    });
-    expect(byPath.get('docs/khusus.mdx')?.readerPath).toBe('/halaman-khusus');
-    expect(byPath.has('docs/_partial.mdx')).toBe(false);
-    expect(await portal.workspaceDetail(draft, 30)).toBeNull();
-  });
-
-  it('pencarian lintas workspace terbit saja, tanpa data penulis', async () => {
-    const hits = await portal.search('kubernetes');
-    expect(hits.map((hit) => hit.path)).toEqual(['docs/01-mulai/pasang.md']);
-    expect(hits[0]).toMatchObject({ workspaceName: 'Panduan Publik', readerPath: '/mulai/pasang' });
-    const json = JSON.stringify(hits);
-    expect(json).not.toContain('Penulis Rahasia');
-    expect(json).not.toContain('@');
-    expect(await portal.search('   ')).toEqual([]);
-  });
-
   it('ringkasan: kunjungan dan dokumen terpopuler hanya dari workspace terbit', async () => {
     const now = new Date();
     await h.services.db.insert(pageView).values([
@@ -110,7 +87,6 @@ describe('PortalService', () => {
         workspaceId: published,
         workspaceName: 'Panduan Publik',
         path: '/mulai/pasang',
-        source: 'docs/01-mulai/pasang.md',
         views: 2,
       },
     ]);

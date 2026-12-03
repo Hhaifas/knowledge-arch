@@ -19,8 +19,6 @@ import { createMailer } from './mail.ts';
 import { WorkspaceStorage } from './git/storage.ts';
 import { MAX_FILE_BYTES } from './routes/schemas.ts';
 import { SearchService } from './search/service.ts';
-import { PortalService } from './portal/service.ts';
-import { portalRoutes } from './sites/portal.ts';
 import { createSitesApp } from './sites/static.ts';
 
 /** Log tahap start-up (stdout) agar macetnya start terlihat di log mana pun API dijalankan. */
@@ -101,7 +99,7 @@ async function main(): Promise<void> {
   });
   const mailer = createMailer(env);
   const auth = createAuth(db, env, mailer);
-  // Satu SearchService untuk API dan portal publik: indeks per workspace dipakai bersama.
+  // Satu SearchService untuk API dan statistik publik landing: indeks per workspace dipakai bersama.
   const search = new SearchService(storage);
   const app = createApp({
     env,
@@ -152,17 +150,7 @@ async function main(): Promise<void> {
           {
             fetch: createSitesApp(path.join(env.DATA_DIR, 'sites'), {
               frameAncestors: [env.STUDIO_ORIGIN],
-              portal: portalRoutes({
-                service: new PortalService({
-                  db,
-                  storage,
-                  search,
-                  sitesDir: path.join(env.DATA_DIR, 'sites'),
-                }),
-                studioOrigin: env.STUDIO_ORIGIN,
-                frameAncestors: [env.STUDIO_ORIGIN],
-                trustProxy: env.TRUST_PROXY,
-              }),
+              landingUrl: `${env.STUDIO_ORIGIN.replace(/\/$/, '')}/welcome`,
               hits: hitRoutes({
                 record: pageViewRecorder(db),
                 allowedOrigins: env.READER_DEV_ORIGIN ? [env.READER_DEV_ORIGIN] : [],

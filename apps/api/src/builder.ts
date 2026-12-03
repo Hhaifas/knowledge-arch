@@ -25,7 +25,7 @@ const env = z
     DOCUSAURUS_FASTER: z.enum(['true', 'false']).default('true'),
     /** Origin studio yang menyematkan situs (jembatan navigasi, D-059). Kosong = mati. */
     STUDIO_ORIGIN: z.union([z.url(), z.literal('')]).default(''),
-    /** Tautan navbar ke portal publik (D-063), mis. `/`. Kosong = mati. */
+    /** Override tautan navbar "← Beranda" (D-065). Kosong = `<STUDIO_ORIGIN>/welcome`. */
     BUILD_PORTAL_URL: portalUrlSchema,
   })
   .parse(process.env);

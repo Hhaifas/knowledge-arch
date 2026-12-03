@@ -35,8 +35,7 @@ services:
       BUILD_APPROVED_WORKSPACES: ${BUILD_APPROVED_WORKSPACES:-}
       # Situs disajikan service sites (nginx), bukan listener situs API (D-054).
       SITES_PORT: '0'
-      # Portal publik (D-062) dipasang di app API dan di-proxy nginx situs (D-063); tautan
-      # situs di portal memakai baseUrl yang sama dengan builder.
+      # baseUrl situs sama dengan builder (nginx situs di /{id}/).
       BUILD_BASE_URL: /{id}/
       # nginx situs mem-proxy /__ka/hit (D-057): IP pengunjung dari X-Forwarded-For.
       ANALYTICS_TRUST_PROXY: 'true'
@@ -71,7 +70,7 @@ services:
       BUILD_BASE_URL: /{id}/
       # Situs mengirim pesan navigasi hanya ke studio ini (D-059).
       STUDIO_ORIGIN: ${STUDIO_ORIGIN:-http://localhost:3002}
-      # Tautan navbar "Semua dokumentasi" ke portal (D-063); `/` = portal di origin situs.
+      # Override tautan navbar "← Beranda" (D-065); kosong = STUDIO_ORIGIN/welcome.
       BUILD_PORTAL_URL: ${BUILD_PORTAL_URL:-}
     volumes:
       - type: volume

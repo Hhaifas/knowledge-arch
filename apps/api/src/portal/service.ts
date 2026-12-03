@@ -3,7 +3,7 @@ import { dayRange } from '../analytics/service.ts';
 import type { Database } from '../db/client.ts';
 import { pageView, workspace } from '../db/schema.ts';
 import { DEFAULT_BRANCH, type WorkspaceStorage } from '../git/storage.ts';
-import type { PublicDocument, SearchService } from '../search/service.ts';
+import type { SearchService } from '../search/service.ts';
 import { siteBuiltAt } from '../sites/static.ts';
 
 /**
@@ -29,20 +29,14 @@ export interface PublishedWorkspace {
   builtAt: string;
 }
 
-export interface PortalDocument extends PublicDocument {
-  updatedAt: string | null;
-}
-
 export interface TopDocument {
   workspaceId: string;
   workspaceName: string;
   path: string;
-  source: string | null;
   views: number;
 }
 
 const day = sql<string>`to_char(${pageView.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
-const MAX_SEARCH_HITS = 30;
 
 export class PortalService {
   constructor(private readonly deps: PortalDeps) {}
@@ -99,47 +93,6 @@ export class PortalService {
     };
   }
 
-  /** Detail satu workspace terbit; null bila tidak ada atau belum terbit. */
-  async workspaceDetail(id: string, days: number) {
-    const published = (await this.publishedWorkspaces()).find((w) => w.id === id);
-    if (!published) return null;
-    const range = dayRange(days, this.#now());
-    const [{ documents }, updated, views] = await Promise.all([
-      this.deps.search.documents(id, DEFAULT_BRANCH),
-      this.deps.storage.fileUpdatedAt(id, DEFAULT_BRANCH),
-      this.#views([id], range.since),
-    ]);
-    const perDay = new Map(views.daily.map((d) => [d.day, d.views]));
-    return {
-      workspace: published,
-      days,
-      documents: documents
-        .filter((d) => d.readerPath !== null)
-        .map((d): PortalDocument => ({ ...d, updatedAt: updated.get(d.path) ?? null })),
-      totals: { views: views.daily.reduce((sum, d) => sum + d.views, 0) },
-      daily: range.days.map((d) => ({ day: d, views: perDay.get(d) ?? 0 })),
-      topDocuments: views.top.map((t): TopDocument => ({ ...t, workspaceName: published.name })),
-    };
-  }
-
-  /** Pencarian lintas workspace terbit, skor tertinggi dulu. */
-  async search(q: string) {
-    const query = q.trim();
-    if (!query) return [];
-    const published = await this.publishedWorkspaces();
-    const perWorkspace = await Promise.all(
-      published.map(async (w) =>
-        (await this.deps.search.publicSearch(w.id, DEFAULT_BRANCH, query, 10))
-          .filter((hit) => hit.readerPath !== null)
-          .map((hit) => ({ ...hit, workspaceId: w.id, workspaceName: w.name })),
-      ),
-    );
-    return perWorkspace
-      .flat()
-      .sort((a, b) => b.score - a.score)
-      .slice(0, MAX_SEARCH_HITS);
-  }
-
   async #views(ids: string[], since: Date) {
     const where = and(inArray(pageView.workspaceId, ids), gte(pageView.createdAt, since));
     const [daily, top] = await Promise.all([
@@ -148,7 +101,6 @@ export class PortalService {
         .select({
           workspaceId: pageView.workspaceId,
           path: pageView.path,
-          source: sql<string | null>`max(${pageView.source})`,
           views: count(),
         })
         .from(pageView)

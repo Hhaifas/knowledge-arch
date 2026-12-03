@@ -136,6 +136,22 @@ export interface Asset {
 
 export type AnalyticsDays = 7 | 30 | 90;
 
+/** Statistik publik landing (D-065): hanya workspace yang situsnya sudah dibangun. */
+export interface PublicOverview {
+  days: number;
+  workspaces: {
+    id: string;
+    name: string;
+    documents: number;
+    updatedAt: string | null;
+    builtAt: string;
+  }[];
+  totals: { workspaces: number; documents: number; views: number };
+  daily: { day: string; views: number }[];
+  /** `path` = path halaman di origin situs (mis. `/sites/<id>/mulai`). */
+  topDocuments: { workspaceId: string; workspaceName: string; path: string; views: number }[];
+}
+
 export interface ReaderStats {
   days: number;
   totals: { views: number; visitors: number };
@@ -352,6 +368,8 @@ export const api = {
   analyticsActivity: (id: string, days: AnalyticsDays) =>
     request<ActivityStats>('GET', ws(id, `/analytics/activity${q({ days })}`)),
   analyticsContent: (id: string) => request<ContentStats>('GET', ws(id, '/analytics/content')),
+  publicOverview: (days: AnalyticsDays) =>
+    request<PublicOverview>('GET', `/public/overview${q({ days })}`),
   members: (id: string) => request<{ members: Member[] }>('GET', ws(id, '/members')),
   addMember: (id: string, input: { email: string; role: Role }) =>
     request<Member>('POST', ws(id, '/members'), input),

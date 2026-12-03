@@ -101,8 +101,8 @@ const envSchema = z
       .regex(/^\/(?:(?:[A-Za-z0-9_-]+|\{id\})\/)*$/, 'Contoh: / atau /{id}/')
       .default('/sites/{id}/'),
     /**
-     * Tautan navbar "Semua dokumentasi" di situs hasil build ke portal publik (D-063), mis. `/`
-     * (portal satu origin dengan situs). Kosong = tidak ada tautan.
+     * Override tujuan tautan navbar "← Beranda" di situs hasil build (D-063, D-065). Kosong =
+     * landing studio `<STUDIO_ORIGIN>/welcome`.
      */
     BUILD_PORTAL_URL: portalUrlSchema,
     /**

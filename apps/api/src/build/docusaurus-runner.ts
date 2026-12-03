@@ -29,13 +29,16 @@ export interface DocusaurusRunnerOptions {
    * tidak pernah mengirim pesan ke halaman induk.
    */
   studioOrigin?: string;
-  /** Tautan navbar "Semua dokumentasi" ke portal publik (D-063). Kosong = tidak ada tautan. */
+  /**
+   * Tujuan tautan navbar "← Beranda" (D-063, D-065). Kosong = landing studio
+   * (`<studioOrigin>/welcome`); tanpa studio juga = tidak ada tautan.
+   */
   portalUrl?: string;
 }
 
 /**
  * Nilai `BUILD_PORTAL_URL` (D-063): path di origin situs (`/`, bukan `//host`) atau URL
- * http/https; kosong = tautan portal mati. Reader memvalidasi ulang saat build.
+ * http/https; kosong = landing studio (D-065). Reader memvalidasi ulang saat build.
  */
 export const portalUrlSchema = z
   .union([
@@ -44,6 +47,12 @@ export const portalUrlSchema = z
     z.url({ protocol: /^https?$/ }),
   ])
   .default('');
+
+/** Tujuan tautan "← Beranda" di situs: override `BUILD_PORTAL_URL`, atau landing studio. */
+export function landingUrl(portalUrl: string | undefined, studioOrigin: string | undefined) {
+  if (portalUrl) return portalUrl;
+  return studioOrigin ? `${studioOrigin.replace(/\/$/, '')}/welcome` : '';
+}
 
 /** `baseUrl` situs untuk satu workspace dari template (mis. `/{id}/`). */
 export function siteBaseUrl(template: string | undefined, workspaceId: string): string {
@@ -126,7 +135,7 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
           KA_SITE_ID: workspaceId,
           KA_ANALYTICS_URL: '/__ka/hit',
           KA_STUDIO_ORIGIN: options.studioOrigin ?? '',
-          KA_PORTAL_URL: options.portalUrl ?? '',
+          KA_PORTAL_URL: landingUrl(options.portalUrl, options.studioOrigin),
           DOCUSAURUS_GENERATED_FILES_DIR_NAME: path.join(workDir, 'generated'),
           DOCUSAURUS_FASTER: options.faster ? 'true' : 'false',
           DOCUSAURUS_SSG_WORKER_THREAD_COUNT: String(options.ssgWorkers),
