@@ -10,6 +10,7 @@
     "./roundtrip": "./src/roundtrip/index.ts",
     "./format": "./src/format.ts",
     "./lint": "./src/lint.ts",
+    "./reader-path": "./src/reader-path.ts",
     "./site-config": "./src/site-config.ts",
     "./text": "./src/text.ts",
     "./styles.css": "./src/styles.css"

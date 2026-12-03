@@ -1,5 +1,6 @@
 import { formatOf } from '@knowledge-arch/mdx-kit/format';
 import { lintDocument } from '@knowledge-arch/mdx-kit/lint';
+import { readerPathFor } from '@knowledge-arch/mdx-kit/reader-path';
 import { SITE_CONFIG_FILE, parseSiteConfig } from '@knowledge-arch/mdx-kit/site-config';
 import { create, insertMultiple, search, type Orama } from '@orama/orama';
 import type { WorkspaceStorage } from '../git/storage.ts';
@@ -50,6 +51,19 @@ export interface SearchHit {
   lastAuthor: string | null;
   score: number;
   snippet: Snippet | null;
+}
+
+/** Dokumen untuk portal publik: tanpa penulis, tag, atau isi. */
+export interface PublicDocument {
+  path: string;
+  title: string;
+  /** Path halaman di situs reader (relatif terhadap baseUrl); null untuk partial. */
+  readerPath: string | null;
+}
+
+export interface PublicSearchHit extends PublicDocument {
+  snippet: string | null;
+  score: number;
 }
 
 export interface SearchResult {
@@ -128,6 +142,43 @@ export class SearchService {
         folders: sorted([...index.docs.keys()].flatMap(foldersOf)),
       },
     };
+  }
+
+  /**
+   * Semua dokumen branch untuk portal publik (D-061): judul dan URL halaman reader (dengan
+   * `slug` frontmatter). Tanpa data penulis.
+   */
+  async documents(
+    workspaceId: string,
+    branch: string,
+  ): Promise<{ commit: string; documents: PublicDocument[] }> {
+    const index = await this.#index(workspaceId, branch);
+    const documents = [...index.docs.entries()]
+      .map(([path, doc]) => ({
+        path,
+        title: doc.title,
+        readerPath: readerPathFor(path, doc.content),
+      }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    return { commit: index.commit, documents };
+  }
+
+  /** Pencarian untuk portal publik: judul, path, URL reader, cuplikan, skor. Tanpa penulis. */
+  async publicSearch(
+    workspaceId: string,
+    branch: string,
+    q: string,
+    limit: number,
+  ): Promise<PublicSearchHit[]> {
+    const { hits } = await this.search(workspaceId, branch, { q, limit });
+    const index = await this.#index(workspaceId, branch);
+    return hits.map((hit) => ({
+      path: hit.path,
+      title: hit.title,
+      readerPath: readerPathFor(hit.path, index.docs.get(hit.path)?.content ?? ''),
+      snippet: hit.snippet?.text ?? null,
+      score: hit.score,
+    }));
   }
 
   /**
