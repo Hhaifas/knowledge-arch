@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { constants as osConstants, setPriority } from 'node:os';
 import path from 'node:path';
@@ -94,8 +94,7 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
     const outDir = path.join(workDir, 'out');
     const finalDir = path.join(options.sitesDir, workspaceId);
 
-    await rm(workDir, { recursive: true, force: true });
-    await mkdir(workDir, { recursive: true });
+    await prepareWorkDir(workDir);
 
     await runProcess(
       process.execPath,
@@ -144,6 +143,19 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
     await rm(workDir, { recursive: true, force: true });
     return { commit };
   };
+}
+
+/**
+ * Folder kerja build yang bersih, dengan `package.json` tanpa `type` sebagai batas scope (D-067).
+ * Tanpa ini, folder kerja di dalam repo (`DATA_DIR` bawaan = `<repo>/data`) mewarisi
+ * `"type": "module"` dari `package.json` root: rspack memperlakukan file hasil generate
+ * Docusaurus (`registry.js`) sebagai ESM murni, tidak mengubah `require.resolveWeak`, dan SSR
+ * gagal dengan "require.resolveWeak is not a function".
+ */
+export async function prepareWorkDir(workDir: string): Promise<void> {
+  await rm(workDir, { recursive: true, force: true });
+  await mkdir(workDir, { recursive: true });
+  await writeFile(path.join(workDir, 'package.json'), '{}\n');
 }
 
 /** Hentikan proses beserta turunannya. */

@@ -31,7 +31,10 @@ const analytics = resolveAnalytics({
 const portal = portalNavItem();
 // Docusaurus Faster (rspack + swc) aktif kecuali DOCUSAURUS_FASTER=false (D-025).
 // Cache persisten rspack (eksperimental) dimatikan: cache yang basi membuat build gagal
-// dengan "require.resolveWeak is not a function" (D-038).
+// dengan "require.resolveWeak is not a function" (D-038). Docusaurus 3.10 tetap memasang
+// `experiments.cache` persisten untuk rspack walau `rspackPersistentCache: false`; hanya env
+// ini yang benar-benar mematikannya (D-067). Dibaca saat bundling, setelah config dimuat.
+process.env.DOCUSAURUS_NO_PERSISTENT_CACHE ??= '1';
 const faster =
   process.env.DOCUSAURUS_FASTER === 'false'
     ? false
