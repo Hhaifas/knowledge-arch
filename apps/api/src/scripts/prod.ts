@@ -6,7 +6,7 @@
  * Dijalankan langsung oleh Node (type stripping), tanpa tsx, agar proses induk tetap kecil.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,10 +99,21 @@ function printUrls(target: StartTarget): void {
     lines.push(
       sitesPort === '0'
         ? 'reader : SITES_PORT=0, situs hasil build disajikan server lain'
-        : `reader : http://localhost:${sitesPort}/ (situs hasil build; tidak ada dev server di :3001)`,
+        : `reader : http://localhost:${sitesPort}/sites/<id>/ (situs hasil build; daftarnya di landing studio /welcome)`,
     );
   }
   console.log(`[prod] ${lines.join('\n[prod] ')}`);
+}
+
+/** Folder workspace di DATA_DIR (relatif terhadap apps/api, seperti API saat berjalan). */
+function workspaceIds(dataDir: string): string[] {
+  try {
+    return readdirSync(path.resolve(apiDir, dataDir, 'workspaces'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
 }
 
 function start(target: StartTarget): void {
@@ -114,6 +125,7 @@ function start(target: StartTarget): void {
       studioBuilt: existsSync(buildIdFile),
       studioBuiltWith: readStamp(),
       gitAvailable,
+      workspaceIds,
     }),
   );
   const env = { ...process.env, NODE_ENV: 'production' };

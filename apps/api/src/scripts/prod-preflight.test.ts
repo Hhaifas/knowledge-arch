@@ -78,6 +78,27 @@ describe('checkStart', () => {
     );
     expect(result.warnings.join('\n')).toMatch(/NEXT_PUBLIC_READER_URL berubah/);
   });
+
+  it('NEXT_PUBLIC_READER_URL tanpa {id} diberi peringatan (semua workspace ke satu situs)', () => {
+    const fixed = checkStart(
+      { NEXT_PUBLIC_READER_URL: 'http://localhost:3003/sites/ws-1' },
+      { ...ready, target: 'studio', studioBuiltWith: null },
+    );
+    expect(fixed.warnings.join('\n')).toMatch(/tidak memuat \{id\}/);
+    const ok = checkStart(
+      { NEXT_PUBLIC_READER_URL: 'http://localhost:3003/sites/{id}' },
+      { ...ready, target: 'studio', studioBuiltWith: null },
+    );
+    expect(ok.warnings.join('\n')).not.toMatch(/tidak memuat/);
+  });
+
+  it('workspace yang belum disetujui build disebutkan namanya', () => {
+    const env = { BETTER_AUTH_SECRET: SECRET, BUILD_APPROVED_WORKSPACES: 'ws-1' };
+    const result = checkStart(env, { ...ready, workspaceIds: () => ['ws-1', 'ws-2'] });
+    expect(result.warnings.join('\n')).toMatch(/Workspace ws-2 tidak ada di BUILD_APPROVED/);
+    const all = checkStart(env, { ...ready, workspaceIds: () => ['ws-1'] });
+    expect(all.warnings.join('\n')).not.toMatch(/tidak ada di BUILD_APPROVED/);
+  });
 });
 
 describe('checkStudioBuild', () => {

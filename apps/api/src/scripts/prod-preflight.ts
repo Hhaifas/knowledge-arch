@@ -45,6 +45,18 @@ export function studioBuildEnv(source: NodeJS.ProcessEnv): StudioBuildEnv {
   return picked;
 }
 
+/**
+ * `NEXT_PUBLIC_READER_URL` tanpa `{id}` mengarah ke satu situs saja: tombol dokumentasi semua
+ * workspace di studio membuka situs yang sama (D-066).
+ */
+function readerUrlWarning(source: NodeJS.ProcessEnv): string | null {
+  const url = source.NEXT_PUBLIC_READER_URL;
+  return url && !url.includes('{id}')
+    ? `NEXT_PUBLIC_READER_URL=${url} tidak memuat {id}: semua workspace di studio dan landing ` +
+        'akan membuka situs yang sama. Pakai mis. http://localhost:3003/sites/{id}.'
+    : null;
+}
+
 /** Validasi sebelum `next build` produksi: nilai ini tertanam permanen di hasil build. */
 export function checkStudioBuild(source: NodeJS.ProcessEnv): PreflightResult {
   const errors: string[] = [];
@@ -65,6 +77,8 @@ export function checkStudioBuild(source: NodeJS.ProcessEnv): PreflightResult {
   for (const key of STUDIO_BUILD_KEYS) {
     if (!source[key]) warnings.push(`${key} kosong: memakai nilai bawaan dev.`);
   }
+  const reader = readerUrlWarning(source);
+  if (reader) warnings.push(reader);
   return { errors, warnings };
 }
 
@@ -76,6 +90,8 @@ export interface StartContext {
   studioBuiltWith: StudioBuildEnv | null;
   /** Perintah `git` bisa dijalankan. */
   gitAvailable: boolean;
+  /** ID workspace yang ada di `<DATA_DIR>/workspaces` (opsional; untuk cek persetujuan build). */
+  workspaceIds?: (dataDir: string) => string[];
 }
 
 /**
@@ -104,6 +120,16 @@ export function checkStart(source: NodeJS.ProcessEnv, ctx: StartContext): Prefli
             '/w/<id> atau folder DATA_DIR/workspaces).',
         );
       }
+      if (parsed.BUILD_REQUIRE_APPROVAL && ctx.workspaceIds) {
+        const approved = new Set(parsed.BUILD_APPROVED_WORKSPACES);
+        const missing = ctx.workspaceIds(parsed.DATA_DIR).filter((id) => !approved.has(id));
+        if (missing.length > 0) {
+          warnings.push(
+            `Workspace ${missing.join(', ')} tidak ada di BUILD_APPROVED_WORKSPACES: situsnya ` +
+              'tidak bisa dibangun, jadi tidak muncul di landing. Tambahkan ID-nya bila tepercaya.',
+          );
+        }
+      }
       if (!parsed.BUILD_REQUIRE_APPROVAL) {
         warnings.push(
           'BUILD_REQUIRE_APPROVAL=false: semua workspace boleh build (kode MDX dieksekusi).',
@@ -131,6 +157,8 @@ export function checkStart(source: NodeJS.ProcessEnv, ctx: StartContext): Prefli
   }
 
   if (ctx.target !== 'api') {
+    const reader = readerUrlWarning(source);
+    if (reader) warnings.push(reader);
     if (!ctx.studioBuilt) {
       errors.push('Studio belum dibangun: jalankan `pnpm build:prod` terlebih dahulu.');
     } else if (ctx.studioBuiltWith === null) {
