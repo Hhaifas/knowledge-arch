@@ -12,7 +12,6 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
-  Input,
   cn,
 } from '@knowledge-arch/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,30 +33,15 @@ import {
   Upload,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type DragEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { toast } from 'sonner';
+import { useExplorerUpload } from '@/hooks/use-explorer-upload';
 import { ApiError, api } from '@/lib/api';
-import {
-  basename,
-  dirname,
-  fileKind,
-  isDocument,
-  isSameOrInside,
-  joinPath,
-  validateName,
-} from '@/lib/paths';
-import { TEMPLATE_IDS, templateContent, type TemplateId } from '@/lib/templates';
+import { basename, dirname, fileKind, isDocument, isSameOrInside, joinPath } from '@/lib/paths';
+import { templateContent, type TemplateId } from '@/lib/templates';
 import { ancestorDirs, buildTree, type TreeNode } from '@/lib/tree';
-import { UPLOAD_ACCEPT, UPLOAD_MAX_FILES, hasExternalFiles, partitionUploads } from '@/lib/upload';
+import { UPLOAD_ACCEPT, hasExternalFiles } from '@/lib/upload';
+import { NameForm, RenameInput } from './explorer-forms';
 
 interface Props {
   workspaceId: string;
@@ -108,8 +92,6 @@ export function Explorer({
   const [nameDialog, setNameDialog] = useState<NameDialog | null>(null);
   const [toDelete, setToDelete] = useState<TreeNode | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const uploadDir = useRef('docs');
 
   // Buka folder leluhur dari file yang dipilih.
   useEffect(() => {
@@ -206,57 +188,19 @@ export function Explorer({
     },
   });
 
-  // `File` di file ini adalah ikon lucide; tipe DOM-nya lewat globalThis.
-  const upload = useMutation({
-    mutationFn: ({ dir, files }: { dir: string; files: globalThis.File[] }) =>
-      api.uploadFiles(workspaceId, { files, dir, branch }),
-    onSuccess: async (result, { dir }) => {
-      await refresh();
+  const upload = useExplorerUpload({
+    workspaceId,
+    branch,
+    canWrite,
+    refresh,
+    onError,
+    onUploaded: (dir, paths) => {
       if (dir) setExpanded((prev) => new Set([...prev, ...ancestorDirs(`${dir}/x`)]));
-      toast.success(t('explorer.uploaded', { count: result.files.length }));
-      const doc = result.files.find((f) => isDocument(f.path));
-      if (doc) onSelect(doc.path);
-    },
-    onError: (error) => {
-      if (!(error instanceof ApiError)) return onError(error);
-      const file = String(error.body.file ?? '');
-      if (error.body.error === 'files_exist') {
-        const paths = Array.isArray(error.body.paths) ? error.body.paths.join(', ') : '';
-        toast.error(t('explorer.uploadExists', { paths }));
-      } else if (error.status === 415) {
-        toast.error(t('explorer.uploadUnsupported', { name: file }));
-      } else if (error.status === 413) {
-        toast.error(t('explorer.uploadTooLarge', { name: file }));
-      } else {
-        onError(error);
-      }
+      const doc = paths.find(isDocument);
+      if (doc) onSelect(doc);
     },
   });
-
-  const startUpload = (dir: string, list: Iterable<globalThis.File>) => {
-    if (!canWrite || upload.isPending) return;
-    const { accepted, rejected } = partitionUploads(list);
-    if (rejected.length > 0) {
-      toast.warning(t('explorer.uploadSkipped', { names: rejected.map((f) => f.name).join(', ') }));
-    }
-    if (accepted.length === 0) return;
-    if (accepted.length > UPLOAD_MAX_FILES) {
-      toast.error(t('explorer.uploadTooMany', { max: UPLOAD_MAX_FILES }));
-      return;
-    }
-    upload.mutate({ dir, files: accepted });
-  };
-
-  const pickFiles = (dir: string) => {
-    uploadDir.current = dir;
-    fileInput.current?.click();
-  };
-
-  const onFilesPicked = (e: ChangeEvent<HTMLInputElement>) => {
-    const files = [...(e.target.files ?? [])];
-    e.target.value = ''; // pilih file yang sama lagi tetap memicu change
-    startUpload(uploadDir.current, files);
-  };
+  const { startUpload, pickFiles } = upload;
 
   const toggle = (path: string) =>
     setExpanded((prev) => {
@@ -463,13 +407,12 @@ export function Explorer({
             <Upload className={cn(upload.isPending && 'animate-pulse')} />
           </Button>
           <input
-            ref={fileInput}
+            {...upload.inputProps}
             type="file"
             multiple
             hidden
             accept={UPLOAD_ACCEPT}
             data-testid="explorer-upload-input"
-            onChange={onFilesPicked}
           />
           <Button
             variant="ghost"
@@ -551,133 +494,5 @@ export function Explorer({
         </DialogContent>
       </Dialog>
     </nav>
-  );
-}
-
-function NameForm({
-  title,
-  placeholder,
-  withTemplate,
-  pending,
-  onCancel,
-  onSubmit,
-}: {
-  title: string;
-  placeholder: string;
-  withTemplate: boolean;
-  pending: boolean;
-  onCancel(): void;
-  onSubmit(name: string, template: TemplateId): void;
-}) {
-  const t = useTranslations();
-  const [value, setValue] = useState('');
-  const [template, setTemplate] = useState<TemplateId>('blank');
-  const [touched, setTouched] = useState(false);
-  const problem = validateName(value);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setTouched(true);
-    if (!problem) onSubmit(value.trim(), template);
-  };
-  return (
-    <form onSubmit={submit}>
-      <DialogTitle>{title}</DialogTitle>
-      <Input
-        className="mt-4"
-        value={value}
-        placeholder={placeholder}
-        aria-label={t('explorer.nameLabel')}
-        aria-invalid={touched && !!problem}
-        autoFocus
-        onChange={(e) => setValue(e.target.value)}
-      />
-      {touched && problem ? (
-        <p role="alert" className="mt-1.5 text-xs text-danger">
-          {t(`explorer.invalid.${problem}`)}
-        </p>
-      ) : null}
-      {withTemplate ? (
-        <fieldset className="mt-4">
-          <legend className="mb-2 text-xs font-medium text-muted-foreground">
-            {t('templates.label')}
-          </legend>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            {TEMPLATE_IDS.map((id) => (
-              <label
-                key={id}
-                className={cn(
-                  'flex cursor-pointer flex-col rounded-md border border-border px-2.5 py-2 text-xs hover:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-accent',
-                  template === id && 'border-accent bg-accent-subtle',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="template"
-                  value={id}
-                  checked={template === id}
-                  onChange={() => setTemplate(id)}
-                  className="sr-only"
-                />
-                <span className="font-medium text-foreground">{t(`templates.${id}.name`)}</span>
-                <span className="text-muted-foreground">{t(`templates.${id}.hint`)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
-      <DialogFooter>
-        <Button onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" variant="primary" disabled={pending}>
-          {t('common.create')}
-        </Button>
-      </DialogFooter>
-    </form>
-  );
-}
-
-function RenameInput({
-  node,
-  style,
-  pending,
-  onCancel,
-  onSubmit,
-}: {
-  node: TreeNode;
-  style: { paddingLeft: string };
-  pending: boolean;
-  onCancel(): void;
-  onSubmit(name: string): void;
-}) {
-  const t = useTranslations();
-  const [value, setValue] = useState(node.name);
-  const problem = validateName(value);
-  return (
-    <form
-      style={style}
-      className="py-0.5 pr-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (problem) return;
-        if (value.trim() === node.name) onCancel();
-        else onSubmit(value.trim());
-      }}
-    >
-      <Input
-        className="h-7 text-[13px]"
-        value={value}
-        disabled={pending}
-        aria-label={t('common.rename')}
-        aria-invalid={!!problem}
-        autoFocus
-        onFocus={(e) => {
-          // Pilih nama tanpa ekstensi, seperti editor desktop.
-          const dot = node.type === 'file' ? node.name.lastIndexOf('.') : -1;
-          e.target.setSelectionRange(0, dot > 0 ? dot : node.name.length);
-        }}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && onCancel()}
-        onBlur={onCancel}
-      />
-    </form>
   );
 }
