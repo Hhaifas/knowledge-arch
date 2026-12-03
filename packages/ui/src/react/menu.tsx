@@ -38,8 +38,15 @@ export function DropdownMenuItem({
 }: ComponentProps<typeof DropdownPrimitive.Item> & ItemExtra) {
   return (
     <DropdownPrimitive.Item data-variant={variant} className={cn(itemClass, className)} {...props}>
-      {children}
-      {shortcut ? <Shortcut>{shortcut}</Shortcut> : null}
+      {/* Tanpa shortcut, kirim children apa adanya: `asChild` butuh tepat satu elemen anak. */}
+      {shortcut ? (
+        <>
+          {children}
+          <Shortcut>{shortcut}</Shortcut>
+        </>
+      ) : (
+        children
+      )}
     </DropdownPrimitive.Item>
   );
 }
@@ -84,8 +91,15 @@ export function ContextMenuItem({
 }: ComponentProps<typeof ContextPrimitive.Item> & ItemExtra) {
   return (
     <ContextPrimitive.Item data-variant={variant} className={cn(itemClass, className)} {...props}>
-      {children}
-      {shortcut ? <Shortcut>{shortcut}</Shortcut> : null}
+      {/* Sama dengan DropdownMenuItem: `asChild` butuh tepat satu elemen anak. */}
+      {shortcut ? (
+        <>
+          {children}
+          <Shortcut>{shortcut}</Shortcut>
+        </>
+      ) : (
+        children
+      )}
     </ContextPrimitive.Item>
   );
 }
