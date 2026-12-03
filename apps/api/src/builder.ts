@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { createDocusaurusRunner } from './build/docusaurus-runner.ts';
+import { createDocusaurusRunner, portalUrlSchema } from './build/docusaurus-runner.ts';
 import { createBuilderServer } from './build/remote.ts';
 import { WorkspaceStorage } from './git/storage.ts';
 
@@ -25,6 +25,8 @@ const env = z
     DOCUSAURUS_FASTER: z.enum(['true', 'false']).default('true'),
     /** Origin studio yang menyematkan situs (jembatan navigasi, D-059). Kosong = mati. */
     STUDIO_ORIGIN: z.union([z.url(), z.literal('')]).default(''),
+    /** Tautan navbar ke portal publik (D-063), mis. `/`. Kosong = mati. */
+    BUILD_PORTAL_URL: portalUrlSchema,
   })
   .parse(process.env);
 
@@ -41,6 +43,7 @@ const runner = createDocusaurusRunner({
   approved: null,
   baseUrl: env.BUILD_BASE_URL,
   studioOrigin: env.STUDIO_ORIGIN,
+  portalUrl: env.BUILD_PORTAL_URL,
 });
 
 const server = createBuilderServer({ runner, token: env.BUILDER_TOKEN });

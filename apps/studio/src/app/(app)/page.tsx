@@ -11,7 +11,7 @@ import {
   Input,
 } from '@knowledge-arch/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FolderGit2, Plus } from 'lucide-react';
+import { FolderGit2, Globe, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { AppHeader } from '@/components/app-header';
 import { ImportDialog } from '@/components/import-dialog';
 import { api } from '@/lib/api';
+import { PORTAL_URL } from '@/lib/reader-url';
 
 function NewWorkspaceDialog() {
   const t = useTranslations();
@@ -91,6 +92,12 @@ export default function DashboardPage() {
             <p className="mt-1 text-sm text-muted-foreground">{t('dashboard.subtitle')}</p>
           </div>
           <div className="flex gap-2">
+            <Button asChild>
+              <a href={PORTAL_URL} target="_blank" rel="noopener" title={t('dashboard.portalHint')}>
+                <Globe />
+                {t('dashboard.portal')}
+              </a>
+            </Button>
             <ImportDialog />
             <NewWorkspaceDialog />
           </div>

@@ -17,3 +17,5 @@ export const API_HOST = '127.0.0.1';
 export const API_PORT = 4000;
 export const API_URL = `http://${API_HOST}:${API_PORT}`;
 export const READER_URL = 'http://localhost:3001';
+/** Listener situs API (D-054): situs hasil build + portal publik (D-062). */
+export const SITES_URL = `http://${API_HOST}:3003`;

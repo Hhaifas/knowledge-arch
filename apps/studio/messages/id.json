@@ -45,6 +45,8 @@
     }
   },
   "dashboard": {
+    "portal": "Portal",
+    "portalHint": "Portal publik: semua dokumentasi yang terbit",
     "title": "Workspace",
     "subtitle": "Setiap workspace adalah repo Git berisi dokumen dan aset.",
     "newWorkspace": "Workspace baru",
@@ -673,6 +675,7 @@
     "footer": "Sumber kebenaran: repo Git Anda."
   },
   "analytics": {
+    "portal": "Portal publik",
     "title": "Analitik",
     "back": "Kembali ke workspace",
     "range": "Rentang waktu",

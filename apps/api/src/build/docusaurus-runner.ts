@@ -4,6 +4,7 @@ import { mkdir, rename, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { constants as osConstants, setPriority } from 'node:os';
 import path from 'node:path';
+import { z } from 'zod';
 import type { WorkspaceStorage } from '../git/storage.ts';
 import type { BuildRunner } from './queue.ts';
 
@@ -28,7 +29,21 @@ export interface DocusaurusRunnerOptions {
    * tidak pernah mengirim pesan ke halaman induk.
    */
   studioOrigin?: string;
+  /** Tautan navbar "Semua dokumentasi" ke portal publik (D-063). Kosong = tidak ada tautan. */
+  portalUrl?: string;
 }
+
+/**
+ * Nilai `BUILD_PORTAL_URL` (D-063): path di origin situs (`/`, bukan `//host`) atau URL
+ * http/https; kosong = tautan portal mati. Reader memvalidasi ulang saat build.
+ */
+export const portalUrlSchema = z
+  .union([
+    z.literal(''),
+    z.string().regex(/^\/(?!\/)[A-Za-z0-9_./~-]*$/, 'Contoh: / atau https://docs.example.com/'),
+    z.url({ protocol: /^https?$/ }),
+  ])
+  .default('');
 
 /** `baseUrl` situs untuk satu workspace dari template (mis. `/{id}/`). */
 export function siteBaseUrl(template: string | undefined, workspaceId: string): string {
@@ -112,6 +127,7 @@ export function createDocusaurusRunner(options: DocusaurusRunnerOptions): BuildR
           KA_SITE_ID: workspaceId,
           KA_ANALYTICS_URL: '/__ka/hit',
           KA_STUDIO_ORIGIN: options.studioOrigin ?? '',
+          KA_PORTAL_URL: options.portalUrl ?? '',
           DOCUSAURUS_GENERATED_FILES_DIR_NAME: path.join(workDir, 'generated'),
           DOCUSAURUS_FASTER: options.faster ? 'true' : 'false',
           DOCUSAURUS_SSG_WORKER_THREAD_COUNT: String(options.ssgWorkers),

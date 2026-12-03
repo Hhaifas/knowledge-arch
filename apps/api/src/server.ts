@@ -92,6 +92,7 @@ async function main(): Promise<void> {
           approved,
           baseUrl: env.BUILD_BASE_URL,
           studioOrigin: env.STUDIO_ORIGIN,
+          portalUrl: env.BUILD_PORTAL_URL,
         });
   const builds = new BuildQueue({
     debounceMs: env.BUILD_DEBOUNCE_MS,

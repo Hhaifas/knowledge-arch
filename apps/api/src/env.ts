@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { portalUrlSchema } from './build/docusaurus-runner.ts';
 
 // src/env.ts tiga tingkat di bawah root repo.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -99,6 +100,11 @@ const envSchema = z
       .string()
       .regex(/^\/(?:(?:[A-Za-z0-9_-]+|\{id\})\/)*$/, 'Contoh: / atau /{id}/')
       .default('/sites/{id}/'),
+    /**
+     * Tautan navbar "Semua dokumentasi" di situs hasil build ke portal publik (D-063), mis. `/`
+     * (portal satu origin dengan situs). Kosong = tidak ada tautan.
+     */
+    BUILD_PORTAL_URL: portalUrlSchema,
     /**
      * Port listener situs hasil build (`/sites/<id>/`, D-054): origin terpisah dari API dan
      * studio karena situs berisi JS penulis. 0 = nonaktif (mis. situs disajikan nginx).

@@ -8,6 +8,12 @@ export const DEFAULT_READER_URL = 'http://localhost:3003/sites/{id}';
 export const READER_URL = process.env.NEXT_PUBLIC_READER_URL || DEFAULT_READER_URL;
 
 /**
+ * Portal publik semua workspace terbit (D-062): listener situs API di dev, nginx situs di
+ * Compose. Tertanam saat build studio (`NEXT_PUBLIC_PORTAL_URL`).
+ */
+export const PORTAL_URL = process.env.NEXT_PUBLIC_PORTAL_URL || 'http://localhost:3003/';
+
+/**
  * URL halaman di situs hasil build milik workspace: template `NEXT_PUBLIC_READER_URL`
  * (boleh memuat `{id}`, garis miring di akhir diabaikan) + path halaman reader.
  */

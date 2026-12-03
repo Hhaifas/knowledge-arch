@@ -13,6 +13,7 @@ import { toDocusaurusOverrides } from '@knowledge-arch/mdx-kit/site-config';
 import { stripMdxComments } from '@knowledge-arch/mdx-kit/text';
 import { themes as prismThemes } from 'prism-react-renderer';
 import { resolveAnalytics } from './analytics';
+import { portalNavItem } from './portal-link';
 import { loadRootEnv, loadSiteConfig, resolveBaseUrl, resolveWorkspace } from './workspace';
 
 loadRootEnv();
@@ -26,6 +27,8 @@ const analytics = resolveAnalytics({
   workspaceRoot: workspace.root,
   docsDir: workspace.docs,
 });
+// Tautan navbar ke portal publik (opsional, D-063).
+const portal = portalNavItem();
 // Docusaurus Faster (rspack + swc) aktif kecuali DOCUSAURUS_FASTER=false (D-025).
 // Cache persisten rspack (eksperimental) dimatikan: cache yang basi membuat build gagal
 // dengan "require.resolveWeak is not a function" (D-038).
@@ -164,7 +167,7 @@ const config: Config = {
       title: site.navbar?.title ?? site.title ?? 'knowledge-arch',
       logo: { alt: '', src: 'img/favicon.svg', width: 24, height: 24 },
       hideOnScroll: false,
-      items: site.navbar?.items ?? [],
+      items: [...(site.navbar?.items ?? []), ...(portal ? [portal] : [])],
     },
     footer: {
       style: site.footer?.style ?? 'light',

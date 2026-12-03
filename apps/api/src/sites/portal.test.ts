@@ -1,5 +1,7 @@
+import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import type { PortalService } from '../portal/service.ts';
+import { createHarness } from '../test/harness.ts';
 import { portalRoutes } from './portal.ts';
 
 const WS = '0b3e4c8a-1f2d-4e5f-8a9b-0c1d2e3f4a5b';
@@ -137,5 +139,51 @@ describe('portal publik', () => {
     const res = await app.request('http://sites.test/sites');
     expect(res.status).toBe(301);
     expect(res.headers.get('location')).toBe('/');
+  });
+});
+
+describe('portal dipasang di app lain', () => {
+  it('rate limit portal tidak ikut membatasi route induk (aset situs, API)', async () => {
+    const parent = new Hono();
+    parent.route('/', app);
+    parent.get('/:site/assets/app.js', (c) => c.text('js'));
+    const portal = await parent.request('http://sites.test/');
+    expect(portal.headers.get('ratelimit-limit')).toBe('120');
+    const asset = await parent.request(`http://sites.test/${WS}/assets/app.js`);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get('ratelimit-limit')).toBeNull();
+  });
+
+  it('tautan situs mengikuti template baseUrl (nginx Compose: /{id}/)', async () => {
+    const nginx = portalRoutes({
+      service,
+      studioOrigin: '',
+      frameAncestors: [],
+      trustProxy: false,
+      siteBaseUrl: '/{id}/',
+    });
+    const body = await (await nginx.request(`http://sites.test/w/${WS}`)).text();
+    expect(body).toContain(`href="/${WS}/a-b/intro" target="ka-preview"`);
+    expect(body).not.toContain('/sites/');
+    // Tanpa origin studio: tombol edit disembunyikan.
+    expect(body).not.toContain('Edit di Studio');
+  });
+
+  it('app API memasang portal hanya bila listener situs mati (SITES_PORT=0)', async () => {
+    const off = await createHarness({ SITES_PORT: '0', BUILD_BASE_URL: '/{id}/' });
+    const on = await createHarness();
+    try {
+      const res = await off.app.request('/');
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
+      expect(await res.text()).toContain('Portal dokumentasi');
+      expect((await off.app.request('/cari?q=x')).status).toBe(200);
+      // Route API tidak terkena rate limit portal.
+      expect((await off.app.request('/health')).headers.get('ratelimit-limit')).toBeNull();
+      expect((await on.app.request('/')).status).toBe(404);
+    } finally {
+      await off.cleanup();
+      await on.cleanup();
+    }
   });
 });

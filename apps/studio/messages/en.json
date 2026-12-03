@@ -45,6 +45,8 @@
     }
   },
   "dashboard": {
+    "portal": "Portal",
+    "portalHint": "Public portal: all published documentation",
     "title": "Workspaces",
     "subtitle": "Each workspace is a Git repository of documents and assets.",
     "newWorkspace": "New workspace",
@@ -673,6 +675,7 @@
     "footer": "Source of truth: your Git repository."
   },
   "analytics": {
+    "portal": "Public portal",
     "title": "Analytics",
     "back": "Back to workspace",
     "range": "Time range",

@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { clientIp } from '../http/middleware.ts';
+import { siteBaseUrl } from '../build/docusaurus-runner.ts';
 import { rateLimit } from '../lib/rate-limit.ts';
 import type { PortalService, TopDocument } from '../portal/service.ts';
 import { SafeHtml, html } from './html.ts';
@@ -20,8 +21,16 @@ export interface PortalOptions {
   /** Origin yang boleh menyematkan portal (CSP frame-ancestors), selain dirinya sendiri. */
   frameAncestors: readonly string[];
   trustProxy: boolean;
+  /**
+   * Template `baseUrl` situs (`BUILD_BASE_URL`), mis. `/sites/{id}/` di listener situs API atau
+   * `/{id}/` di nginx Compose. Default `/sites/{id}/`.
+   */
+  siteBaseUrl?: string;
 }
 
+const DEFAULT_SITE_BASE = '/sites/{id}/';
+/** Path milik portal; rate limit hanya di sini, bukan di aset situs atau route API lain. */
+const PORTAL_PATHS = ['/', '/w/*', '/cari', '/_portal/*'] as const;
 const PREVIEW = 'ka-preview';
 const PREVIEW_SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
 const DAYS = ['7', '30', '90'] as const;
@@ -44,8 +53,9 @@ const shortDate = new Intl.DateTimeFormat('id-ID', {
 const fmtDate = (iso: string | null) => (iso ? date.format(new Date(iso)) : '–');
 const fmtDay = (day: string) => shortDate.format(new Date(`${day}T00:00:00Z`));
 
-const siteUrl = (id: string, readerPath: string | null) =>
-  `/sites/${encodeURIComponent(id)}${readerPath ?? '/'}`;
+/** URL situs di origin ini dari template `baseUrl` build (`{id}` = ID workspace). */
+const siteUrl = (template: string | undefined, id: string, readerPath: string | null) =>
+  `${siteBaseUrl(template ?? DEFAULT_SITE_BASE, encodeURIComponent(id)).replace(/\/$/, '')}${readerPath ?? '/'}`;
 /** Path kunjungan yang aman dijadikan tautan di origin ini (bukan `//host`). */
 const visitUrl = (path: string) => (path.startsWith('/') && !path.startsWith('//') ? path : null);
 
@@ -296,7 +306,10 @@ export function portalRoutes(opts: PortalOptions) {
   const send = (c: Context, body: SafeHtml, status: 200 | 404 = 200) =>
     c.body(body.value, status, headers);
 
-  app.use('*', rateLimit({ windowMs: 60_000, limit: 120, key: (c) => `portal:${ip(c)}` }));
+  // Bukan `use('*')`: setelah `route('/', portal)` middleware itu ikut membatasi semua route
+  // induk (aset situs, API).
+  const limit = rateLimit({ windowMs: 60_000, limit: 120, key: (c) => `portal:${ip(c)}` });
+  for (const p of PORTAL_PATHS) app.use(p, limit);
 
   app.get('/', async (c) => {
     const days = DaysQuery.parse(c.req.query('hari'));
@@ -333,10 +346,17 @@ export function portalRoutes(opts: PortalOptions) {
                         ${fmtDate(w.updatedAt)}</span
                       >
                       <span class="actions">
-                        <a class="btn" href="${siteUrl(w.id, null)}" target="${PREVIEW}"
+                        <a
+                          class="btn"
+                          href="${siteUrl(opts.siteBaseUrl, w.id, null)}"
+                          target="${PREVIEW}"
                           >Pratinjau</a
                         >
-                        <a class="btn" href="${siteUrl(w.id, null)}" target="_blank" rel="noopener"
+                        <a
+                          class="btn"
+                          href="${siteUrl(opts.siteBaseUrl, w.id, null)}"
+                          target="_blank"
+                          rel="noopener"
                           >Baca</a
                         >
                         <a class="btn" href="/w/${w.id}">Detail</a>
@@ -391,7 +411,13 @@ export function portalRoutes(opts: PortalOptions) {
         ${fmtDate(w.builtAt)}
       </p>
       <p class="actions" style="display:flex;flex-wrap:wrap;gap:.4rem">
-        <a class="btn" href="${siteUrl(w.id, null)}" target="_blank" rel="noopener">Buka situs</a>
+        <a
+          class="btn"
+          href="${siteUrl(opts.siteBaseUrl, w.id, null)}"
+          target="_blank"
+          rel="noopener"
+          >Buka situs</a
+        >
         ${
           opts.studioOrigin
             ? html`<a
@@ -438,7 +464,7 @@ export function portalRoutes(opts: PortalOptions) {
                           >${d.title} <span class="muted small">· ${d.path}</span></span
                         >
                         <span class="muted small">${fmtDate(d.updatedAt)}</span>
-                        ${docActions(opts, w.id, siteUrl(w.id, d.readerPath), d.path)}
+                        ${docActions(opts, w.id, siteUrl(opts.siteBaseUrl, w.id, d.readerPath), d.path)}
                       </li>`,
                   )}
                 </ul>`,
@@ -466,7 +492,7 @@ export function portalRoutes(opts: PortalOptions) {
                           <span class="muted small">· ${h.workspaceName} · ${h.path}</span>
                           ${h.snippet ? html`<br /><span class="small">${h.snippet}</span>` : ''}</span
                         >
-                        ${docActions(opts, h.workspaceId, siteUrl(h.workspaceId, h.readerPath), h.path)}
+                        ${docActions(opts, h.workspaceId, siteUrl(opts.siteBaseUrl, h.workspaceId, h.readerPath), h.path)}
                       </li>`,
                   )}
                 </ol>`

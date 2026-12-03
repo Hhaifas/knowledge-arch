@@ -35,6 +35,9 @@ services:
       BUILD_APPROVED_WORKSPACES: ${BUILD_APPROVED_WORKSPACES:-}
       # Situs disajikan service sites (nginx), bukan listener situs API (D-054).
       SITES_PORT: '0'
+      # Portal publik (D-062) dipasang di app API dan di-proxy nginx situs (D-063); tautan
+      # situs di portal memakai baseUrl yang sama dengan builder.
+      BUILD_BASE_URL: /{id}/
       # nginx situs mem-proxy /__ka/hit (D-057): IP pengunjung dari X-Forwarded-For.
       ANALYTICS_TRUST_PROXY: 'true'
       AI_ASSIST: ${AI_ASSIST:-false}
@@ -68,6 +71,8 @@ services:
       BUILD_BASE_URL: /{id}/
       # Situs mengirim pesan navigasi hanya ke studio ini (D-059).
       STUDIO_ORIGIN: ${STUDIO_ORIGIN:-http://localhost:3002}
+      # Tautan navbar "Semua dokumentasi" ke portal (D-063); `/` = portal di origin situs.
+      BUILD_PORTAL_URL: ${BUILD_PORTAL_URL:-}
     volumes:
       - type: volume
         source: ka-data
@@ -92,7 +97,8 @@ services:
       api: { condition: service_healthy }
     networks: [backend]
 
-  # Situs hasil build di origin terpisah (http://localhost:8080/<workspace-id>/).
+  # Situs hasil build di origin terpisah (http://localhost:8080/<workspace-id>/), plus portal
+  # publik di http://localhost:8080/ (di-proxy ke API, D-063).
   sites:
     image: nginx:1.27-alpine
     volumes:
@@ -102,7 +108,7 @@ services:
     environment:
       STUDIO_ORIGIN: ${STUDIO_ORIGIN:-http://localhost:3002}
     ports: ['8080:80']
-    # Hanya untuk meneruskan /__ka/hit ke API.
+    # Meneruskan /__ka/hit dan halaman portal ke API.
     depends_on:
       api: { condition: service_healthy }
     networks: [backend]
