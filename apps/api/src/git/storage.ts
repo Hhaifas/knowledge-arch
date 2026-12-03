@@ -5,6 +5,13 @@ import path from 'node:path';
 import { KeyedMutex } from '../lib/keyed-mutex.ts';
 import { normalizeWorkspacePath } from '../lib/path-safety.ts';
 import { ConflictError, FilesExistError, MergeConflictError, StorageError } from './errors.ts';
+import {
+  ancestors,
+  assertBase,
+  assertFolder,
+  assertNoFileAncestor,
+  assertSafeTree,
+} from './guards.ts';
 import { ZERO_OID, assertBranchName } from './refs.ts';
 import { WorkspaceRepo, syncWorktree } from './repo.ts';
 import type {
@@ -405,9 +412,7 @@ export class WorkspaceStorage {
     return this.#mutate(workspaceId, input.branch, async (repo, head) => {
       const dirEntries = await repo.entriesAt(head.commit, [...ancestors(`${dir}/x`), dir]);
       assertNoFileAncestor(dirEntries, `${dir}/x`);
-      if (dirEntries.get(dir)?.type === 'blob') {
-        throw new StorageError('path_conflict', `${dir} adalah file, bukan folder`);
-      }
+      assertFolder(dirEntries, dir);
       const taken = new Set(
         dirEntries.has(dir) ? (await repo.listDir(head.commit, dir)).map((e) => e.path) : [],
       );
@@ -460,9 +465,7 @@ export class WorkspaceStorage {
       const parents = dir ? [...ancestors(`${dir}/x`), dir] : [];
       const entries = await repo.entriesAt(head.commit, [...parents, ...targets]);
       if (dir) assertNoFileAncestor(entries, `${dir}/x`);
-      if (entries.get(dir)?.type === 'blob') {
-        throw new StorageError('path_conflict', `${dir} adalah file, bukan folder`);
-      }
+      assertFolder(entries, dir);
       const existing = targets.filter((t) => entries.has(t));
       if (existing.length > 0) throw new FilesExistError(existing);
 
@@ -709,36 +712,4 @@ export class WorkspaceStorage {
     }
     return new WorkspaceRepo(gitDir);
   }
-}
-
-/** Tolak tree yang memuat symlink (120000), submodule (160000), atau path tidak aman. */
-async function assertSafeTree(repo: WorkspaceRepo, commit: string): Promise<void> {
-  const [special] = await repo.specialEntries(commit);
-  if (special) {
-    throw new StorageError('unsafe_remote', `Symlink/submodule tidak diizinkan: ${special.path}`);
-  }
-  for (const entry of await repo.listTree(commit)) {
-    try {
-      normalizeWorkspacePath(entry.path);
-    } catch {
-      throw new StorageError('unsafe_remote', `Path tidak aman di remote: ${entry.path}`);
-    }
-  }
-}
-
-function ancestors(filePath: string): string[] {
-  const parts = filePath.split('/');
-  return parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'));
-}
-
-function assertNoFileAncestor(entries: Map<string, { type: string }>, target: string): void {
-  for (const dir of ancestors(target)) {
-    if (entries.get(dir)?.type === 'blob') {
-      throw new StorageError('path_conflict', `${dir} adalah file, bukan folder`);
-    }
-  }
-}
-
-function assertBase(filePath: string, expected: string | null, current: string | null): void {
-  if (expected !== current) throw new ConflictError(filePath, expected, current);
 }
