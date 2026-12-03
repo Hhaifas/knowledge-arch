@@ -61,7 +61,8 @@ function Frame({
 }) {
   const plotW = Math.max(0, width - M.left - M.right);
   const plotH = HEIGHT - M.top - M.bottom;
-  const ticks = [0, max / 2, max];
+  // Label sumbu hanya bilangan bulat: nilai tengah pecahan (mis. 2,5) tidak ditampilkan.
+  const ticks = [0, max / 2, max].filter((t) => Number.isInteger(t));
   const xLabels = days.length > 2 ? [0, Math.floor((days.length - 1) / 2), days.length - 1] : [0];
   const step = days.length > 1 ? plotW / (days.length - 1) : 0;
   return (

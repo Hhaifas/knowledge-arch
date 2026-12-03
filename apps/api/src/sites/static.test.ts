@@ -189,3 +189,30 @@ describe('framing situs', () => {
     expect(res.headers.get('x-frame-options')).toBeNull();
   });
 });
+
+describe('portal di listener situs', () => {
+  it('portal menggantikan indeks dan CSP lengkapnya tidak ditimpa', async () => {
+    const portal = new Hono().get('/', (c) =>
+      c.html('<h1>portal</h1>', 200, { 'Content-Security-Policy': "default-src 'none'" }),
+    );
+    const withPortal = createSitesApp(root, { portal, frameAncestors: ['http://localhost:3002'] });
+    const home = await withPortal.request('http://sites.test/');
+    expect(await home.text()).toBe('<h1>portal</h1>');
+    expect(home.headers.get('content-security-policy')).toBe("default-src 'none'");
+    // Situs tetap memakai frame-ancestors listener.
+    const site = await withPortal.request(`http://sites.test/sites/${WS}/`);
+    expect(site.headers.get('content-security-policy')).toBe(
+      "frame-ancestors 'self' http://localhost:3002",
+    );
+  });
+});
+
+describe('font untuk pratinjau portal', () => {
+  it('font boleh dibaca lintas origin, file lain tidak', async () => {
+    await put(`${WS}/assets/fonts/katex.woff2`, 'font');
+    const font = await get(`/sites/${WS}/assets/fonts/katex.woff2`);
+    expect(font.headers.get('access-control-allow-origin')).toBe('*');
+    const js = await get(`/sites/${WS}/assets/js/main.abc123.js`);
+    expect(js.headers.get('access-control-allow-origin')).toBeNull();
+  });
+});

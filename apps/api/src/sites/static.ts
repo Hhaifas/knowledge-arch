@@ -2,6 +2,7 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { UnsafePathError, resolveInsideRoot } from '../lib/path-safety.ts';
+import { escapeHtml } from './html.ts';
 
 /**
  * ID situs = ID workspace. Tanpa titik, sehingga folder kerja antrean (`.work`, `<id>.old`)
@@ -69,6 +70,8 @@ async function findFile(siteRoot: string, relative: string): Promise<string | nu
   return null;
 }
 
+const FONT = /\.(woff2?|ttf)$/i;
+
 async function fileResponse(file: string, status: 200 | 404, immutable: boolean) {
   const body = await readFile(file);
   return new Response(body, {
@@ -76,11 +79,12 @@ async function fileResponse(file: string, status: 200 | 404, immutable: boolean)
     headers: {
       'Content-Type': CONTENT_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
       'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+      // Font diminta dengan CORS; pratinjau portal memuat situs di iframe tanpa allow-same-origin
+      // (origin opak), jadi font publik ini perlu boleh dibaca lintas origin.
+      ...(FONT.test(file) && { 'Access-Control-Allow-Origin': '*' }),
     },
   });
 }
-
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
 /** Entitas dasar di <title> hasil Docusaurus (lalu di-escape ulang saat ditampilkan). */
@@ -122,7 +126,7 @@ const NOT_BUILT_HINT =
  */
 export function createSitesApp(
   sitesDir: string,
-  options: { hits?: Hono; frameAncestors?: readonly string[] } = {},
+  options: { hits?: Hono; portal?: Hono; frameAncestors?: readonly string[] } = {},
 ) {
   const app = new Hono();
   const ancestors = (options.frameAncestors ?? []).map((o) => new URL(o).origin);
@@ -134,6 +138,8 @@ export function createSitesApp(
     // Clickjacking: hanya situs sendiri dan studio (panel Reader di dashboard, D-059) yang boleh
     // menyematkan. frame-ancestors menggantikan X-Frame-Options di browser modern; XFO hanya
     // dikirim bila tidak ada studio yang diizinkan, karena XFO tidak bisa memuat daftar origin.
+    // Halaman portal sudah membawa CSP lengkap (termasuk frame-ancestors); jangan ditimpa.
+    if (c.res.headers.has('Content-Security-Policy')) return;
     if (ancestors.length > 0) {
       c.header('Content-Security-Policy', `frame-ancestors 'self' ${ancestors.join(' ')}`);
     } else {
@@ -143,6 +149,8 @@ export function createSitesApp(
 
   // Penerima kunjungan (D-057): satu origin dengan situs, jadi beacon tidak butuh CORS.
   if (options.hits) app.route('/', options.hits);
+  // Portal publik (D-062) menggantikan indeks sederhana di `/` dan `/sites`.
+  if (options.portal) app.route('/', options.portal);
 
   // Indeks situs: pengunjung yang membuka http://localhost:<SITES_PORT>/ tidak buntu di 404.
   const index = async () => {
